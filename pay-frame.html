@@ -6,6 +6,7 @@
   <title>Pay Frame</title>
   <link rel="stylesheet" href="https://www.paypalobjects.com/webstatic/en_US/developer/docs/css/cardfields.css" />
   <script src="https://pay.google.com/gp/p/js/pay.js" async></script>
+  <script src="https://applepay.cdn-apple.com/jsapi/v1/apple-pay-sdk.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 4px; }
@@ -215,20 +216,19 @@
     // ── Apple Pay ────────────────────────────────────────────────
     async function initApplePay() {
       try {
-        if (!window.ApplePaySession?.canMakePayments()) {
-          showMsg('Apple Pay requires Safari on Apple device.');
+        // 对齐 V5：同时检查 supportsVersion + canMakePayments
+        if (!window.ApplePaySession?.supportsVersion(4) || !ApplePaySession?.canMakePayments()) {
+          showMsg('Apple Pay is not available on this device/browser.');
           return;
         }
         const applepay = paypal.Applepay();
         const config = await applepay.config();
         if (!config.isEligible) { showMsg('Apple Pay not eligible.'); return; }
 
-        const btn = document.createElement('apple-pay-button');
-        btn.setAttribute('buttonstyle', 'black');
-        btn.setAttribute('type', 'pay');
-        btn.setAttribute('locale', 'en-AU');
-        btn.style.cssText = 'width:100%; height:48px; cursor:pointer;';
-        btn.addEventListener('click', async () => {
+        // 对齐 V5：直接用 innerHTML 写入 apple-pay-button（需 Apple Pay SDK 定义该 Web Component）
+        document.getElementById('wallet-button-container').innerHTML =
+          '<apple-pay-button id="btn-apple" buttonstyle="black" type="buy" locale="en"></apple-pay-button>';
+        document.getElementById('btn-apple').addEventListener('click', async () => {
           if (!getAmount()) return notifyParent('Please enter an amount first', true);
           const orderId = await createOrder();
           const session = new ApplePaySession(4, {
@@ -250,7 +250,6 @@
           };
           session.begin();
         });
-        document.getElementById('wallet-button-container').appendChild(btn);
       } catch (err) {
         showMsg('Apple Pay: ' + err.message);
       }

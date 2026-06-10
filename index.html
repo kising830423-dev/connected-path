@@ -59,17 +59,12 @@
       <p class="section-title" style="margin-bottom:14px;">🍎 Apple Pay 域名注册</p>
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
         <input type="text" id="apple-domain" placeholder="connected-path.onrender.com" style="flex:1; min-width:200px; padding:10px 14px; border:1px solid #ddd; border-radius:8px; font-size:14px; outline:none;" />
-      </div>
-      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-        <select id="apple-dealer-select" style="flex:1; padding:10px 14px; border:1px solid #ddd; border-radius:8px; font-size:14px; outline:none; background:#fafafa;">
-          <option value="">选择经销商...</option>
-        </select>
-        <button onclick="registerApplePayDomain()" id="btn-register-apple" style="padding:10px 20px; background:#0070ba; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap;">注册域名</button>
+        <button onclick="registerApplePayAll()" id="btn-register-apple" style="padding:10px 20px; background:#0070ba; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap;">为所有经销商注册</button>
       </div>
       <div id="apple-register-result" style="margin-top:12px; font-size:13px; display:none;"></div>
       <p style="margin-top:10px; font-size:12px; color:#aaa;">
+        每个 sub seller 都需要单独注册域名。点击按钮将为所有已入驻经销商批量注册。
         注册成功后 Apple 会访问 <code>https://你的域名/.well-known/apple-developer-merchantid-domain-association</code> 验证。
-        确保已将 PayPal 提供的验证文件内容上传到该路径。
       </p>
     </div>
 
@@ -104,14 +99,6 @@
     async function loadDealers() {
       const res = await fetch('/api/dealers');
       const dealers = await res.json();
-      // 填充 Apple Pay 经销商选择器
-      const sel = document.getElementById('apple-dealer-select');
-      if (sel) {
-        sel.innerHTML = '<option value="">选择经销商...</option>' +
-          dealers.filter(d => d.merchantId && d.status === 'active')
-                 .map(d => `<option value="${d.merchantId}">${d.name}（${d.merchantId}）</option>`)
-                 .join('');
-      }
       const list = document.getElementById('dealer-list');
 
       if (!dealers.length) {
@@ -186,37 +173,54 @@
       navigator.clipboard.writeText(url).then(() => alert('链接已复制'));
     }
 
-    async function registerApplePayDomain() {
+    async function registerApplePayAll() {
       const domain = document.getElementById('apple-domain').value.trim();
-      const dealerMerchantId = document.getElementById('apple-dealer-select').value;
       if (!domain) return alert('请输入域名');
-      if (!dealerMerchantId) return alert('请选择经销商');
       const btn = document.getElementById('btn-register-apple');
       const resultEl = document.getElementById('apple-register-result');
       btn.disabled = true;
       btn.textContent = '注册中...';
-      resultEl.style.display = 'none';
+      resultEl.style.cssText = 'margin-top:12px; font-size:13px; display:block; background:#f0f7ff; color:#003087; padding:10px 14px; border-radius:8px;';
+      resultEl.textContent = '⏳ 正在为所有经销商注册...';
+
       try {
-        const res = await fetch('/api/apple-pay/register-domain', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ domain, dealerMerchantId }),
-        });
-        const data = await res.json();
-        if (res.status === 201 || res.ok) {
-          resultEl.style.cssText = 'margin-top:12px; font-size:13px; display:block; background:#d4edda; color:#155724; padding:10px 14px; border-radius:8px;';
-          resultEl.textContent = '✅ 域名注册成功！Apple 将在几分钟内完成验证。';
-        } else {
-          const msg = data?.message || data?.details?.[0]?.description || JSON.stringify(data);
-          resultEl.style.cssText = 'margin-top:12px; font-size:13px; display:block; background:#f8d7da; color:#721c24; padding:10px 14px; border-radius:8px;';
-          resultEl.textContent = '❌ 注册失败：' + msg;
+        // 获取所有活跃经销商
+        const dealers = (await (await fetch('/api/dealers')).json())
+          .filter(d => d.merchantId && d.status === 'active');
+
+        if (!dealers.length) {
+          resultEl.style.cssText = 'margin-top:12px; font-size:13px; display:block; background:#fff3cd; color:#856404; padding:10px 14px; border-radius:8px;';
+          resultEl.textContent = '⚠️ 没有已入驻的经销商';
+          return;
         }
+
+        const results = [];
+        for (const dealer of dealers) {
+          const res = await fetch('/api/apple-pay/register-domain', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ domain, dealerMerchantId: dealer.merchantId }),
+          });
+          const data = await res.json();
+          const ok = res.status === 201;
+          const alreadyDone = data?.details?.[0]?.issue === 'DOMAIN_ALREADY_REGISTERED';
+          results.push({
+            name: dealer.name,
+            ok: ok || alreadyDone,
+            msg: ok ? '✅ 注册成功' : alreadyDone ? '✅ 已注册' : '❌ ' + (data?.details?.[0]?.description || data?.message || '失败'),
+          });
+        }
+
+        const lines = results.map(r => `${r.msg}：${r.name}`).join('<br>');
+        const allOk = results.every(r => r.ok);
+        resultEl.style.cssText = `margin-top:12px; font-size:13px; display:block; background:${allOk ? '#d4edda' : '#fff3cd'}; color:${allOk ? '#155724' : '#856404'}; padding:10px 14px; border-radius:8px;`;
+        resultEl.innerHTML = lines;
       } catch (err) {
         resultEl.style.cssText = 'margin-top:12px; font-size:13px; display:block; background:#f8d7da; color:#721c24; padding:10px 14px; border-radius:8px;';
         resultEl.textContent = '❌ 请求失败：' + err.message;
       } finally {
         btn.disabled = false;
-        btn.textContent = '注册域名';
+        btn.textContent = '为所有经销商注册';
       }
     }
 

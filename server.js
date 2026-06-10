@@ -6,6 +6,18 @@ const crypto = require('crypto');
 
 const app = express();
 app.use(express.json());
+
+// ─── Apple Pay 域名验证文件（必须 application/octet-stream）────
+app.get('/.well-known/apple-developer-merchantid-domain-association', (req, res) => {
+  const file = path.join(__dirname, '.well-known', 'apple-developer-merchantid-domain-association');
+  if (require('fs').existsSync(file)) {
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.sendFile(file);
+  } else {
+    res.status(404).send('Domain association file not found');
+  }
+});
+
 app.use(express.static(path.join(__dirname)));
 
 // ─── PayPal Config ────────────────────────────────────────────
@@ -151,6 +163,31 @@ app.get('/api/dealers/:id', (req, res) => {
 // ─── GET /api/client-id — V5 SDK 加载用 ──────────────────────
 app.get('/api/client-id', (req, res) => {
   res.json({ clientId: CLIENT_ID, merchantId: MERCHANT_ID, bnCode: BN_CODE });
+});
+
+// ─── POST /api/apple-pay/register-domain — 注册 Apple Pay 域名 ─
+app.post('/api/apple-pay/register-domain', async (req, res) => {
+  const { domain } = req.body;
+  if (!domain) return res.status(400).json({ error: 'domain is required' });
+  try {
+    const token = await getToken();
+    const assertion = getAuthAssertion(MERCHANT_ID);
+    const r = await fetch(`${BASE}/v1/customer/wallet-domains`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'PayPal-Auth-Assertion': assertion,
+      },
+      body: JSON.stringify({ provider_type: 'APPLE_PAY', domain: { name: domain } }),
+    });
+    const data = await r.json();
+    console.log('[Apple Pay Register]', domain, r.status, JSON.stringify(data));
+    res.status(r.status).json(data);
+  } catch (err) {
+    console.error('[Apple Pay Register]', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ─── GET /api/client-token — Apple Pay / Google Pay 需要 ─────

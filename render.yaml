@@ -2,7 +2,7 @@ services:
   - type: web
     name: connected-path
     runtime: node
-    buildCommand: npm ci
+    buildCommand: npm install --no-fund --no-audit
     startCommand: node server.js
     envVars:
       - key: NODE_ENV

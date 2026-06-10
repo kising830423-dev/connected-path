@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connected Path — 经销商管理平台</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a1a; min-height: 100vh; }
+    .header { background: linear-gradient(135deg, #003087 0%, #0070ba 100%); color: #fff; padding: 40px 20px; text-align: center; }
+    .header h1 { font-size: 28px; margin-bottom: 6px; }
+    .header p { font-size: 14px; opacity: .8; margin-bottom: 24px; }
+    .btn { display: inline-block; padding: 12px 28px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all .2s; }
+    .btn-primary { background: #ffc439; color: #111; }
+    .btn-primary:hover { background: #f0b429; transform: translateY(-1px); }
+    .container { max-width: 680px; margin: 0 auto; padding: 32px 16px; }
+    .section-title { font-size: 16px; color: #555; margin-bottom: 16px; font-weight: 600; }
+    .dealer-list { list-style: none; }
+    .dealer-item { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .dealer-info h3 { font-size: 16px; margin-bottom: 4px; }
+    .dealer-info p { font-size: 13px; color: #888; font-family: monospace; }
+    .status { font-size: 12px; padding: 4px 10px; border-radius: 12px; font-weight: 600; }
+    .status-active { background: #d4edda; color: #155724; }
+    .status-pending { background: #fff3cd; color: #856404; }
+    .dealer-actions { display: flex; gap: 8px; align-items: center; }
+    .btn-sm { padding: 8px 16px; font-size: 13px; background: #0070ba; color: #fff; border: none; border-radius: 8px; cursor: pointer; text-decoration: none; }
+    .btn-sm:hover { background: #005ea6; }
+    .empty-state { text-align: center; padding: 48px 20px; color: #aaa; }
+    .empty-state p { font-size: 14px; margin-top: 8px; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 100; justify-content: center; align-items: center; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: #fff; border-radius: 16px; padding: 32px; max-width: 480px; width: 90%; }
+    .modal h3 { font-size: 20px; margin-bottom: 20px; color: #003087; }
+    .modal label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; margin-top: 16px; }
+    .modal input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; outline: none; }
+    .modal input:focus { border-color: #0070ba; }
+    .modal .btn-submit { width: 100%; padding: 14px; background: #0070ba; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 20px; }
+    .modal .btn-submit:hover { background: #005ea6; }
+    .modal .btn-submit:disabled { background: #ccc; cursor: not-allowed; }
+    .modal .btn-cancel { width: 100%; padding: 12px; background: #eee; color: #666; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; margin-top: 8px; }
+    .modal .btn-cancel:hover { background: #ddd; }
+    .invite-box { background: #f0f7ff; border: 1px solid #c5d5ff; border-radius: 8px; padding: 14px; margin-top: 16px; word-break: break-all; font-size: 13px; color: #003087; display: none; }
+    .invite-box .invite-label { font-size: 12px; color: #888; margin-bottom: 6px; font-weight: 600; }
+    .btn-copy { background: #0070ba; color: #fff; border: none; padding: 6px 14px; border-radius: 6px; font-size: 12px; cursor: pointer; margin-top: 8px; }
+    .error-msg { background: #fff3f3; border: 1px solid #fcc; color: #c00; padding: 10px; border-radius: 8px; font-size: 13px; margin-top: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🚗 Connected Path</h1>
+    <p>车企平台 — 经销商管理后台 (Powered by PayPal PPCP)</p>
+    <button class="btn btn-primary" onclick="showAddModal()">+ 添加经销商</button>
+  </div>
+
+  <div class="container">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+      <p class="section-title" style="margin:0;">经销商列表</p>
+      <button onclick="loadDealers()" style="padding:8px 16px; font-size:13px; background:#fff; border:1px solid #0070ba; color:#0070ba; border-radius:8px; cursor:pointer;">↻ 刷新</button>
+    </div>
+    <ul class="dealer-list" id="dealer-list">
+      <div class="empty-state">
+        <p>⏳ 加载中...</p>
+      </div>
+    </ul>
+  </div>
+
+  <div class="modal-overlay" id="add-modal">
+    <div class="modal">
+      <h3>添加经销商</h3>
+      <label>经销商名称</label>
+      <input type="text" id="dealer-name" placeholder="e.g. Sydney CBD Motors" />
+      <div class="invite-box" id="invite-box">
+        <div class="invite-label">📎 邀请链接（发送给经销商完成 PayPal 授权）</div>
+        <div id="invite-url"></div>
+        <button class="btn-copy" onclick="copyInvite()">复制链接</button>
+      </div>
+      <div class="error-msg" id="error-msg"></div>
+      <button class="btn-submit" id="btn-submit" onclick="submitOnboard()">生成邀请链接</button>
+      <button class="btn-cancel" onclick="closeAddModal()">关闭</button>
+    </div>
+  </div>
+
+  <script>
+    async function loadDealers() {
+      const res = await fetch('/api/dealers');
+      const dealers = await res.json();
+      const list = document.getElementById('dealer-list');
+
+      if (!dealers.length) {
+        list.innerHTML = `<div class="empty-state">
+          <p>暂无经销商，点击「添加经销商」开始入驻</p>
+        </div>`;
+        return;
+      }
+
+      list.innerHTML = dealers.map(d => `
+        <li class="dealer-item">
+          <div class="dealer-info">
+            <h3>${d.name || '未命名经销商'}</h3>
+            <p>${d.merchantId || '等待完成 PayPal 授权...'}</p>
+          </div>
+          <div class="dealer-actions">
+            <span class="status ${d.status === 'active' ? 'status-active' : 'status-pending'}">
+              ${d.status === 'active' ? '✓ 已入驻' : '⏳ 待授权'}
+            </span>
+            ${d.merchantId ? `<a class="btn-sm" href="/checkout.html?id=${d.merchantId}" target="_blank">收款页</a>` : ''}
+          </div>
+        </li>
+      `).join('');
+    }
+
+    function showAddModal() {
+      document.getElementById('add-modal').classList.add('active');
+      document.getElementById('dealer-name').value = '';
+      document.getElementById('invite-box').style.display = 'none';
+      document.getElementById('error-msg').style.display = 'none';
+      document.getElementById('btn-submit').disabled = false;
+      document.getElementById('btn-submit').textContent = '生成邀请链接';
+    }
+
+    function closeAddModal() {
+      document.getElementById('add-modal').classList.remove('active');
+      loadDealers();
+    }
+
+    async function submitOnboard() {
+      const name = document.getElementById('dealer-name').value.trim();
+      if (!name) return alert('请填写经销商名称');
+
+      const btn = document.getElementById('btn-submit');
+      btn.disabled = true;
+      btn.textContent = '生成中...';
+      document.getElementById('error-msg').style.display = 'none';
+
+      try {
+        const res = await fetch('/api/dealers/onboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(JSON.stringify(data.error));
+
+        document.getElementById('invite-url').textContent = data.inviteLink;
+        document.getElementById('invite-box').style.display = 'block';
+        btn.textContent = '✓ 链接已生成';
+      } catch (err) {
+        const errEl = document.getElementById('error-msg');
+        errEl.textContent = '生成失败：' + err.message;
+        errEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = '重试';
+      }
+    }
+
+    function copyInvite() {
+      const url = document.getElementById('invite-url').textContent;
+      navigator.clipboard.writeText(url).then(() => alert('链接已复制'));
+    }
+
+    loadDealers();
+  </script>
+</body>
+</html>

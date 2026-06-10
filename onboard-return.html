@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Onboarding Complete</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+    .card { background: #fff; border-radius: 20px; padding: 48px 36px; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+    .icon { width: 80px; height: 80px; border-radius: 50%; background: #d4edda; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; }
+    .icon svg { width: 40px; height: 40px; stroke: #155724; stroke-width: 2.5; fill: none; }
+    .icon-fail { background: #f8d7da; }
+    .icon-fail svg { stroke: #721c24; }
+    h2 { font-size: 26px; color: #155724; margin-bottom: 10px; }
+    h2.fail { color: #721c24; }
+    .dealer-name { font-size: 20px; font-weight: 700; color: #003087; margin-bottom: 8px; }
+    p { color: #666; font-size: 14px; margin-bottom: 8px; }
+    .info-box { background: #f8f9fa; border-radius: 12px; padding: 20px; margin: 20px 0; text-align: left; }
+    .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .label { color: #888; }
+    .info-row .value { font-weight: 600; word-break: break-all; }
+    .checkout-box { background: #f0f7ff; border: 1px solid #c5d5ff; border-radius: 10px; padding: 14px; margin: 16px 0; word-break: break-all; font-size: 13px; color: #003087; }
+    .checkout-label { font-size: 12px; color: #888; margin-bottom: 6px; font-weight: 600; }
+    .btn { display: inline-block; padding: 14px 32px; background: #003087; color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; margin-top: 8px; }
+    .btn:hover { background: #002070; }
+    .btn-copy { background: #0070ba; color: #fff; border: none; padding: 6px 14px; border-radius: 6px; font-size: 12px; cursor: pointer; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card-content">
+    <div class="icon" id="status-icon">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    </div>
+    <h2 id="status-title">Onboarding Complete!</h2>
+    <p class="dealer-name" id="dealer-name"></p>
+    <p id="status-msg">Your PayPal account is now connected to the Connected Path platform.</p>
+
+    <div class="info-box" id="info-box">
+      <div class="info-row">
+        <span class="label">PayPal Merchant ID</span>
+        <span class="value" id="merchant-id-val">—</span>
+      </div>
+      <div class="info-row">
+        <span class="label">Status</span>
+        <span class="value" id="status-val">—</span>
+      </div>
+    </div>
+
+    <div class="checkout-box" id="checkout-box">
+      <div class="checkout-label">🔗 Your Checkout Link (share with buyers)</div>
+      <div id="checkout-url"></div>
+      <button class="btn-copy" onclick="copyCheckout()">Copy Link</button>
+    </div>
+
+    <a class="btn" id="go-checkout" href="#">Start Accepting Payments</a>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const merchantId = params.get('merchantId');
+    const name = params.get('name');
+    const checkoutUrl = params.get('checkoutUrl');
+    const status = params.get('status');
+    const isSuccess = status === 'true';
+
+    if (name) document.getElementById('dealer-name').textContent = decodeURIComponent(name);
+    if (merchantId) document.getElementById('merchant-id-val').textContent = merchantId;
+    document.getElementById('status-val').textContent = isSuccess ? '✓ Active' : '⚠ Pending';
+
+    if (!isSuccess) {
+      document.getElementById('status-icon').classList.add('icon-fail');
+      document.getElementById('status-icon').innerHTML = '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+      document.getElementById('status-title').textContent = 'Authorisation Pending';
+      document.getElementById('status-title').classList.add('fail');
+      document.getElementById('status-msg').textContent = 'Please complete all steps in your PayPal account to activate payment capabilities.';
+    }
+
+    if (checkoutUrl) {
+      const url = decodeURIComponent(checkoutUrl);
+      document.getElementById('checkout-url').textContent = url;
+      document.getElementById('go-checkout').href = url;
+    }
+
+    function copyCheckout() {
+      const url = document.getElementById('checkout-url').textContent;
+      navigator.clipboard.writeText(url).then(() => alert('Link copied!'));
+    }
+  </script>
+</body>
+</html>

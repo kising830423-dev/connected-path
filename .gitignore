@@ -1,0 +1,5 @@
+node_modules/
+.env.local
+*.xlsx
+*.bak.xlsx
+.DS_Store

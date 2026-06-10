@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — Connected Path</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 40px 16px; }
+    .container { max-width: 480px; width: 100%; }
+    .brand { text-align: center; margin-bottom: 24px; }
+    .brand h1 { font-size: 14px; color: #888; font-weight: 400; margin-bottom: 4px; }
+    .brand h2 { font-size: 22px; font-weight: 700; color: #003087; }
+    .brand p { font-size: 13px; color: #aaa; margin-top: 4px; }
+    .card { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); margin-bottom: 16px; }
+    .card h3 { font-size: 14px; color: #888; font-weight: 600; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .05em; }
+    label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; }
+    input[type="number"], input[type="text"] { width: 100%; padding: 14px; border: 1.5px solid #e0e0e0; border-radius: 10px; font-size: 20px; outline: none; transition: border .2s; }
+    input[type="number"]:focus, input[type="text"]:focus { border-color: #0070ba; }
+    .amount-row { display: flex; gap: 12px; align-items: flex-end; }
+    .amount-row .field { flex: 1; }
+    .currency-badge { padding: 14px 16px; background: #f5f5f5; border: 1.5px solid #e0e0e0; border-radius: 10px; font-size: 16px; font-weight: 700; color: #003087; width: 72px; text-align: center; }
+    #result-message { margin-top: 16px; padding: 14px; border-radius: 10px; font-size: 14px; display: none; }
+    #result-message.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; display: block; }
+    #result-message.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; display: block; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab { flex: 1; min-width: 90px; padding: 12px 8px; border: 2px solid #e0e0e0; border-radius: 10px; background: #fff; cursor: pointer; font-size: 13px; font-weight: 600; color: #555; text-align: center; transition: all .2s; }
+    .tab.active { border-color: #003087; background: #f0f7ff; color: #003087; }
+    #pay-frame { width: 100%; border: none; min-height: 120px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="brand">
+      <h1>🚗 Connected Path</h1>
+      <h2 id="dealer-name">Loading...</h2>
+      <p>Powered by PayPal</p>
+    </div>
+
+    <!-- Amount Input -->
+    <div class="card">
+      <h3>Payment Details</h3>
+      <div class="amount-row">
+        <div class="field">
+          <label>Amount</label>
+          <input type="number" id="amount" placeholder="0.00" min="0.01" step="0.01" value="10.00" autofocus />
+        </div>
+        <div>
+          <label>Currency</label>
+          <div class="currency-badge">AUD</div>
+        </div>
+      </div>
+      <div style="margin-top: 12px;">
+        <label>Description (optional)</label>
+        <input type="text" id="description" placeholder="e.g. Vehicle deposit" />
+      </div>
+    </div>
+
+    <!-- Payment Method Tabs -->
+    <div class="card" id="method-selector" style="display:none;">
+      <h3>Payment Method</h3>
+      <div class="tabs">
+        <div class="tab active" data-method="paypal" onclick="selectTab('paypal')">🅿️ PayPal</div>
+        <div class="tab" data-method="card" onclick="selectTab('card')">💳 Card</div>
+        <div class="tab" data-method="googlepay" onclick="selectTab('googlepay')">G Pay</div>
+        <div class="tab" data-method="applepay" onclick="selectTab('applepay')">🍎 Pay</div>
+      </div>
+      <!-- 每个支付方式用独立 iframe 子页面，单 SDK 完全隔离（参考 V5 多页面方案）-->
+      <iframe id="pay-frame" title="Payment"></iframe>
+    </div>
+
+    <div id="result-message"></div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const merchantId = params.get('id');
+    let currentMethod = 'paypal';
+    let dealerLoaded = false;
+
+    if (!merchantId) document.getElementById('dealer-name').textContent = 'Invalid link';
+
+    // 加载经销商名称
+    (async () => {
+      try {
+        const dealer = await (await fetch(`/api/dealers/${merchantId}`)).json();
+        document.getElementById('dealer-name').textContent = dealer.name || merchantId;
+        document.title = `${dealer.name} — Checkout`;
+        dealerLoaded = true;
+        document.getElementById('method-selector').style.display = 'block';
+        selectTab('paypal'); // 默认加载 PayPal
+      } catch (err) {
+        document.getElementById('dealer-name').textContent = 'Error loading dealer';
+      }
+    })();
+
+    function getAmount() {
+      const v = parseFloat(document.getElementById('amount').value || '0');
+      return v > 0 ? v.toFixed(2) : '';
+    }
+
+    // 切换 tab → 重新加载 iframe（每个 method 独立子页面，单 SDK 隔离）
+    function selectTab(method) {
+      currentMethod = method;
+      document.querySelectorAll('.tab').forEach(t =>
+        t.classList.toggle('active', t.dataset.method === method));
+      loadFrame();
+    }
+
+    function loadFrame() {
+      const amount = getAmount();
+      const desc = encodeURIComponent(document.getElementById('description').value.trim());
+      const src = `/pay-frame.html?method=${currentMethod}&id=${merchantId}&amount=${amount}&desc=${desc}`;
+      document.getElementById('pay-frame').src = src;
+      // iframe 高度按支付方式调整
+      const heights = { paypal: 180, card: 280, googlepay: 70, applepay: 70 };
+      document.getElementById('pay-frame').style.minHeight = (heights[currentMethod] || 120) + 'px';
+    }
+
+    // 金额变化 → 通知当前 iframe 更新（debounce，避免频繁重载）
+    let amtTimer = null;
+    document.getElementById('amount').addEventListener('input', () => {
+      clearTimeout(amtTimer);
+      amtTimer = setTimeout(() => {
+        const frame = document.getElementById('pay-frame');
+        frame.contentWindow?.postMessage({ type: 'amount-update', amount: getAmount() }, '*');
+      }, 300);
+    });
+
+    // 接收 iframe 支付结果
+    window.addEventListener('message', (e) => {
+      if (e.data?.type === 'pay-result') {
+        const el = document.getElementById('result-message');
+        el.textContent = e.data.text;
+        el.className = e.data.isError ? 'error' : 'success';
+      }
+    });
+  </script>
+</body>
+</html>

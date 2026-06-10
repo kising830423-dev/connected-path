@@ -1,0 +1,22 @@
+{
+  "dealers": [
+    {
+      "trackingId": "dealer_660ffa3873d5",
+      "inviteToken": "4d97835ee03f4be000e67e3e",
+      "merchantId": "6DQ83FGGPSE3J",
+      "name": "Alex",
+      "status": "active",
+      "onboardedAt": "2026-06-09T12:18:11.984Z",
+      "email": "kising-MP@126.com"
+    },
+    {
+      "trackingId": "dealer_9c305262f2f7",
+      "inviteToken": "e5df49f5ac700251c80b3d3f",
+      "merchantId": "HMBYLA4X84WBW",
+      "name": "Alex Lu's Test Store",
+      "status": "active",
+      "onboardedAt": "2026-06-10T05:02:50.684Z",
+      "email": "kising-seller@126.com"
+    }
+  ]
+}

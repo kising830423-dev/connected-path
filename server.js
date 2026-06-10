@@ -173,11 +173,13 @@ app.get('/api/client-id', (req, res) => {
 
 // ─── POST /api/apple-pay/register-domain — 注册 Apple Pay 域名 ─
 app.post('/api/apple-pay/register-domain', async (req, res) => {
-  const { domain } = req.body;
+  const { domain, dealerMerchantId } = req.body;
   if (!domain) return res.status(400).json({ error: 'domain is required' });
+  if (!dealerMerchantId) return res.status(400).json({ error: 'dealerMerchantId is required' });
   try {
     const token = await getToken();
-    const assertion = getAuthAssertion(MERCHANT_ID);
+    // 域名注册需要用经销商的 Merchant ID（不是平台），用 Auth Assertion 代经销商操作
+    const assertion = getAuthAssertion(dealerMerchantId);
     const r = await fetch(`${BASE}/v1/customer/wallet-domains`, {
       method: 'POST',
       headers: {

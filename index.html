@@ -57,8 +57,13 @@
     <!-- Apple Pay 域名注册 -->
     <div style="background:#fff; border-radius:12px; padding:20px 24px; box-shadow:0 2px 8px rgba(0,0,0,.06); margin-bottom:20px;">
       <p class="section-title" style="margin-bottom:14px;">🍎 Apple Pay 域名注册</p>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+        <input type="text" id="apple-domain" placeholder="connected-path.onrender.com" style="flex:1; min-width:200px; padding:10px 14px; border:1px solid #ddd; border-radius:8px; font-size:14px; outline:none;" />
+      </div>
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-        <input type="text" id="apple-domain" placeholder="your-app.onrender.com" style="flex:1; min-width:200px; padding:10px 14px; border:1px solid #ddd; border-radius:8px; font-size:14px; outline:none;" />
+        <select id="apple-dealer-select" style="flex:1; padding:10px 14px; border:1px solid #ddd; border-radius:8px; font-size:14px; outline:none; background:#fafafa;">
+          <option value="">选择经销商...</option>
+        </select>
         <button onclick="registerApplePayDomain()" id="btn-register-apple" style="padding:10px 20px; background:#0070ba; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap;">注册域名</button>
       </div>
       <div id="apple-register-result" style="margin-top:12px; font-size:13px; display:none;"></div>
@@ -99,6 +104,14 @@
     async function loadDealers() {
       const res = await fetch('/api/dealers');
       const dealers = await res.json();
+      // 填充 Apple Pay 经销商选择器
+      const sel = document.getElementById('apple-dealer-select');
+      if (sel) {
+        sel.innerHTML = '<option value="">选择经销商...</option>' +
+          dealers.filter(d => d.merchantId && d.status === 'active')
+                 .map(d => `<option value="${d.merchantId}">${d.name}（${d.merchantId}）</option>`)
+                 .join('');
+      }
       const list = document.getElementById('dealer-list');
 
       if (!dealers.length) {
@@ -175,7 +188,9 @@
 
     async function registerApplePayDomain() {
       const domain = document.getElementById('apple-domain').value.trim();
+      const dealerMerchantId = document.getElementById('apple-dealer-select').value;
       if (!domain) return alert('请输入域名');
+      if (!dealerMerchantId) return alert('请选择经销商');
       const btn = document.getElementById('btn-register-apple');
       const resultEl = document.getElementById('apple-register-result');
       btn.disabled = true;
@@ -185,7 +200,7 @@
         const res = await fetch('/api/apple-pay/register-domain', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ domain }),
+          body: JSON.stringify({ domain, dealerMerchantId }),
         });
         const data = await res.json();
         if (res.status === 201 || res.ok) {

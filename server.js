@@ -1,8 +1,14 @@
-try { require('dotenv').config({ path: '.env.local', override: false }); } catch (_) {} // 本地用 .env.local，Render 用系统环境变量
-const express = require('express');
-const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
+import { createRequire } from 'module';
+import { fileURLToPath } from 'url';
+import path from 'path';
+import fs from 'fs';
+import crypto from 'crypto';
+import express from 'express';
+
+const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+try { require('dotenv').config({ path: '.env.local', override: false }); } catch (_) {}
 
 const app = express();
 app.use(express.json());

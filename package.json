@@ -2,15 +2,14 @@
   "name": "connected-path",
   "version": "1.0.0",
   "description": "PayPal Connected Path — 车企平台 + 经销商支付 Demo",
+  "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
+    "dotenv": "^16.3.1",
     "express": "^4.18.2"
-  },
-  "optionalDependencies": {
-    "dotenv": "^16.3.1"
   },
   "engines": {
     "node": "20.x"

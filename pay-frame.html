@@ -20,6 +20,8 @@
       background: #fff;
     }
     .field-wrap:focus-within { border-color: #003087; }
+    .field-wrap.field-error { border-color: #d9534f; }
+    .field-wrap.field-error:focus-within { border-color: #d9534f; }
 
     /* iframe 容器高度（PayPal iframe 内部撑满） */
     #card-name-field-container,
@@ -172,9 +174,28 @@
             color: '#1a1a1a',
             padding: '0 14px',
           },
-          '.invalid': { color: '#d9534f' },
+          '.invalid': { color: '#1a1a1a' },
           ':focus': { color: '#1a1a1a' },
           '::placeholder': { color: '#aaa' },
+        },
+        inputEvents: {
+          onChange: ({ fields = {} }) => {
+            const map = {
+              cardNumber: 'card-number-field-container',
+              expirationDate: 'card-expiry-field-container',
+              cvv: 'card-cvv-field-container',
+              cardholderName: 'card-name-field-container',
+            };
+            Object.entries(fields).forEach(([key, info]) => {
+              const el = document.getElementById(map[key]);
+              if (!el) return;
+              const wrap = el.closest('.field-wrap');
+              if (!wrap) return;
+              // only mark error after user has typed something (not pristine empty)
+              const showError = !info.isPotentiallyValid && !info.isEmpty;
+              wrap.classList.toggle('field-error', showError);
+            });
+          },
         },
       });
       if (cardFields.isEligible()) {

@@ -3,3 +3,5 @@ node_modules/
 *.xlsx
 *.bak.xlsx
 .DS_Store
+package-lock.json
+yarn.lock

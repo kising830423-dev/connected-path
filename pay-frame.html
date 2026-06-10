@@ -232,9 +232,12 @@
           if (!getAmount()) return notifyParent('Please enter an amount first', true);
           const orderId = await createOrder();
           const session = new ApplePaySession(4, {
-            countryCode: 'AU', currencyCode: 'AUD',
+            countryCode: 'AU',
+            currencyCode: 'AUD',
             merchantCapabilities: config.merchantCapabilities,
             supportedNetworks: config.supportedNetworks,
+            requiredBillingContactFields: ['name', 'phone', 'email', 'postalAddress'],
+            requiredShippingContactFields: [],
             total: { label: 'Connected Path', amount: getAmount(), type: 'final' },
           });
           session.onvalidatemerchant = async (e) => {

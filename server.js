@@ -1,4 +1,4 @@
-require('dotenv').config({ path: '.env.local', override: false }); // 本地用 .env.local，Render 用系统环境变量
+try { require('dotenv').config({ path: '.env.local', override: false }); } catch (_) {} // 本地用 .env.local，Render 用系统环境变量
 const express = require('express');
 const path = require('path');
 const fs = require('fs');

@@ -4,14 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pay Frame</title>
-  <link rel="stylesheet" href="https://www.paypalobjects.com/webstatic/en_US/developer/docs/css/cardfields.css" />
   <script src="https://pay.google.com/gp/p/js/pay.js" async></script>
   <script src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 4px; }
-    #card-name-field-container, #card-number-field-container, #card-expiry-field-container, #card-cvv-field-container { margin-bottom: 12px; height: 50px; }
-    .btn-pay-card { width: 100%; padding: 14px; background: #003087; color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+
+    /* 外层容器：统一圆角边框风格 */
+    .field-wrap {
+      border: 1.5px solid #e0e0e0;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 10px;
+      transition: border-color .2s;
+      background: #fff;
+    }
+    .field-wrap:focus-within { border-color: #003087; }
+
+    /* iframe 容器高度（PayPal iframe 内部撑满） */
+    #card-name-field-container,
+    #card-number-field-container,
+    #card-expiry-field-container,
+    #card-cvv-field-container { height: 48px; }
+
+    .row-2 { display: flex; gap: 10px; margin-bottom: 10px; }
+    .row-2 .field-wrap { flex: 1; margin-bottom: 0; }
+
+    .btn-pay-card { width: 100%; padding: 14px; background: #003087; color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 12px; letter-spacing: .02em; }
     .btn-pay-card:hover { background: #002070; }
     .btn-pay-card:disabled { background: #ccc; cursor: not-allowed; }
     .msg { font-size: 13px; color: #888; text-align: center; padding: 10px 0; }
@@ -22,11 +41,11 @@
   <div id="paypal-button-container"></div>
 
   <div id="card-fields" style="display:none;">
-    <div id="card-name-field-container"></div>
-    <div id="card-number-field-container"></div>
-    <div style="display:flex; gap:12px;">
-      <div id="card-expiry-field-container" style="flex:1;"></div>
-      <div id="card-cvv-field-container" style="flex:1;"></div>
+    <div class="field-wrap"><div id="card-name-field-container"></div></div>
+    <div class="field-wrap"><div id="card-number-field-container"></div></div>
+    <div class="row-2">
+      <div class="field-wrap"><div id="card-expiry-field-container"></div></div>
+      <div class="field-wrap"><div id="card-cvv-field-container"></div></div>
     </div>
     <button class="btn-pay-card" id="card-pay-btn">Pay with Card</button>
   </div>
@@ -146,6 +165,17 @@
         createOrder,
         onApprove: (data) => onApprove(data.orderID).catch(e => notifyParent('Capture failed: ' + e.message, true)),
         onError: (err) => notifyParent('Card error: ' + err, true),
+        style: {
+          input: {
+            'font-size': '15px',
+            'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            color: '#1a1a1a',
+            padding: '0 14px',
+          },
+          '.invalid': { color: '#d9534f' },
+          ':focus': { color: '#1a1a1a' },
+          '::placeholder': { color: '#aaa' },
+        },
       });
       if (cardFields.isEligible()) {
         cardFields.NameField().render('#card-name-field-container');

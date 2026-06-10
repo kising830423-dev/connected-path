@@ -107,9 +107,9 @@
           s.setAttribute('data-client-token', clientToken);
           s.setAttribute('data-partner-attribution-id', 'GOOGLEPAY');
         } else if (method === 'applepay') {
-          // Apple Pay：照搬 V5，用平台 merchantId（PAYPAL_MERCHANT_ID）
+          // Apple Pay：用经销商 merchantId（域名注册在经销商下，merchant-id 需匹配）
           const { clientToken } = await (await fetch('/api/client-token')).json();
-          s.src = `https://www.paypal.com/sdk/js?components=applepay&client-id=${clientId}${platformMerchantId ? '&merchant-id=' + platformMerchantId : ''}`;
+          s.src = `https://www.paypal.com/sdk/js?components=applepay&client-id=${clientId}&merchant-id=${merchantId}`;
           s.setAttribute('data-client-token', clientToken);
           s.setAttribute('data-partner-attribution-id', 'APPLEPAY');
         }

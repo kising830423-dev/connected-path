@@ -113,7 +113,9 @@
             <span class="status ${d.status === 'active' ? 'status-active' : 'status-pending'}">
               ${d.status === 'active' ? '✓ 已入驻' : '⏳ 待授权'}
             </span>
-            ${d.merchantId ? `<a class="btn-sm" href="/checkout.html?id=${d.merchantId}" target="_blank">收款页</a>` : ''}
+            ${d.merchantId
+              ? `<a class="btn-sm" href="/checkout.html?id=${d.merchantId}" target="_blank">收款页</a>`
+              : `<button class="btn-sm" onclick="reauthorize('${d.trackingId}', this)">重新授权</button>`}
           </div>
         </li>
       `).join('');
@@ -171,6 +173,34 @@
         errEl.style.cssText = 'display:block;';
         btn.disabled = false;
         btn.textContent = '开始授权入驻';
+      }
+    }
+
+    async function reauthorize(trackingId, btn) {
+      btn.disabled = true;
+      btn.textContent = '生成中...';
+      try {
+        const res = await fetch('/api/dealers/reauthorize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ trackingId }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(JSON.stringify(data.error));
+
+        const popup = window.open(data.actionUrl, 'PayPalOnboarding',
+          'width=720,height=780,scrollbars=yes,resizable=yes,top=80,left=200');
+        btn.textContent = '授权中...';
+        const timer = setInterval(() => {
+          if (popup && popup.closed) {
+            clearInterval(timer);
+            loadDealers();
+          }
+        }, 800);
+      } catch (err) {
+        alert('发起失败：' + err.message);
+        btn.disabled = false;
+        btn.textContent = '重新授权';
       }
     }
 

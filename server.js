@@ -296,6 +296,58 @@ app.post('/api/dealers/onboard', async (req, res) => {
   }
 });
 
+// ─── POST /api/dealers/reauthorize — 对 pending 经销商重新发起授权 ──
+app.post('/api/dealers/reauthorize', async (req, res) => {
+  const { trackingId } = req.body;
+  if (!trackingId) return res.status(400).json({ error: 'trackingId is required' });
+
+  const db = loadDealers();
+  const dealer = db.dealers.find(d => d.trackingId === trackingId);
+  if (!dealer) return res.status(404).json({ error: 'Dealer not found' });
+
+  try {
+    const token = await getToken();
+    const host = `${req.protocol}://${req.get('host')}`;
+    const body = {
+      tracking_id: trackingId,
+      preferred_language_code: 'en-AU',
+      operations: [{
+        operation: 'API_INTEGRATION',
+        api_integration_preference: {
+          rest_api_integration: {
+            integration_method: 'PAYPAL',
+            integration_type: 'THIRD_PARTY',
+            third_party_details: {
+              features: ['PAYMENT', 'REFUND', 'ACCESS_MERCHANT_INFORMATION'],
+            },
+          },
+        },
+      }],
+      products: ['PPCP', 'PAYMENT_METHODS'],
+      capabilities: ['APPLE_PAY', 'GOOGLE_PAY'],
+      legal_consents: [{ type: 'SHARE_DATA_CONSENT', granted: true }],
+      partner_config_override: { return_url: `${host}/onboard/return` },
+    };
+
+    const r = await fetch(`${BASE}/v2/customer/partner-referrals`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const result = await r.json();
+    if (!r.ok) return res.status(r.status).json({ error: result });
+
+    const actionUrl = result.links?.find(l => l.rel === 'action_url')?.href;
+    if (!actionUrl) return res.status(500).json({ error: 'No action_url returned' });
+
+    console.log(`[Reauthorize] ${dealer.name} trackingId=${trackingId}`);
+    res.json({ actionUrl });
+  } catch (err) {
+    console.error('[Reauthorize]', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ─── GET /onboard?token=xxx — 经销商点击邀请链接 ─────────────
 app.get('/onboard', async (req, res) => {
   const { token } = req.query;

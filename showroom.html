@@ -427,7 +427,7 @@
 
   <script>
     function payDeposit(merchantId, amount, desc) {
-      const url = `/checkout.html?id=${merchantId}&amount=${amount}&desc=${encodeURIComponent(desc)}&lock=1`;
+      const url = `/checkout-radio.html?id=${merchantId}&amount=${amount}&desc=${encodeURIComponent(desc)}&lock=1`;
       window.location.href = url;
     }
   </script>

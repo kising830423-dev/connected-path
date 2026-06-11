@@ -420,18 +420,20 @@
         const click = st.ok ? `onclick="selectMethod('${m}')"` : '';
         const reason = st.ok ? '' :
           `<span style="font-size:11px; color:#c0c4cc; margin-right:10px;">${st.reason}</span>`;
-        const row = `
+        // Pay Later：label 区内嵌 PLM 分期提示（在 label 文字下方）
+        const labelCell = m === 'paylater'
+          ? `<div class="opt-label" style="display:flex; flex-direction:column; align-items:flex-start; gap:3px;">
+               <span>${METHODS[m].label}</span>
+               <div id="plm-container" style="width:100%;"></div>
+             </div>`
+          : `<div class="opt-label">${METHODS[m].label}</div>`;
+        return `
           <div class="pay-option ${cls}" data-method="${m}" ${click}>
             <div class="radio-dot"></div>
-            <div class="opt-label">${METHODS[m].label}</div>
+            ${labelCell}
             ${reason}
             <div class="opt-logo">${METHODS[m].logo}</div>
           </div>`;
-        // PLM 分期提示紧跟在 Pay Later 选项下方（与 label 左对齐）
-        const plm = m === 'paylater'
-          ? `<div id="plm-container" style="margin: -4px 0 -2px; padding-left: 32px;"></div>`
-          : '';
-        return row + plm;
       }).join('');
     }
 

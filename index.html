@@ -85,7 +85,7 @@
       <label>经销商名称</label>
       <input type="text" id="dealer-name" placeholder="e.g. Sydney CBD Motors" />
       <div class="error-msg" id="error-msg"></div>
-      <button class="btn-submit" id="btn-submit" onclick="submitOnboard()">前往 PayPal 授权入驻</button>
+      <button class="btn-submit" id="btn-submit" onclick="submitOnboard()">开始授权入驻</button>
       <button class="btn-cancel" onclick="closeAddModal()">关闭</button>
     </div>
   </div>
@@ -124,7 +124,7 @@
       document.getElementById('dealer-name').value = '';
       document.getElementById('error-msg').style.display = 'none';
       document.getElementById('btn-submit').disabled = false;
-      document.getElementById('btn-submit').textContent = '前往 PayPal 授权入驻';
+      document.getElementById('btn-submit').textContent = '开始授权入驻';
     }
 
     function closeAddModal() {
@@ -138,7 +138,7 @@
 
       const btn = document.getElementById('btn-submit');
       btn.disabled = true;
-      btn.textContent = '跳转中...';
+      btn.textContent = '生成中...';
       document.getElementById('error-msg').style.display = 'none';
 
       try {
@@ -150,13 +150,27 @@
         const data = await res.json();
         if (!res.ok) throw new Error(JSON.stringify(data.error));
 
-        window.location.href = data.actionUrl;
+        const popup = window.open(data.actionUrl, 'PayPalOnboarding',
+          'width=720,height=780,scrollbars=yes,resizable=yes,top=80,left=200');
+
+        btn.textContent = '授权窗口已打开';
+        const msgEl = document.getElementById('error-msg');
+        msgEl.style.cssText = 'display:block; background:#f0f7ff; color:#003087; border-color:#c5d5ff;';
+        msgEl.textContent = '请在弹出的 PayPal 窗口中完成授权，完成后此页面将自动刷新。';
+
+        // 弹窗关闭后自动刷新列表
+        const timer = setInterval(() => {
+          if (popup && popup.closed) {
+            clearInterval(timer);
+            closeAddModal();
+          }
+        }, 800);
       } catch (err) {
         const errEl = document.getElementById('error-msg');
         errEl.textContent = '生成失败：' + err.message;
-        errEl.style.display = 'block';
+        errEl.style.cssText = 'display:block;';
         btn.disabled = false;
-        btn.textContent = '前往 PayPal 授权入驻';
+        btn.textContent = '开始授权入驻';
       }
     }
 

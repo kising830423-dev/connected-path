@@ -132,6 +132,11 @@
         <div class="panel-msg" id="msg-card" style="display:none;"></div>
       </div>
 
+      <div class="pay-panel" id="panel-paylater">
+        <div id="paylater-button-container"></div>
+        <div class="panel-msg" id="msg-paylater" style="display:none;"></div>
+      </div>
+
       <div class="pay-panel" id="panel-googlepay">
         <div id="gpay-container" style="min-height:44px;"></div>
         <div class="panel-msg" id="msg-googlepay" style="display:none;"></div>
@@ -260,9 +265,17 @@
       </span>
       <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:20px;border-radius:4px;background:#1F72CD;font-weight:800;font-size:7px;color:#fff;letter-spacing:.2px;">AMEX</span>`;
 
+    // Pay Later（AU = Pay in 4）
+    const PAYLATER_MARK = `
+      <span style="display:inline-flex;align-items:center;gap:5px;">
+        ${PAYPAL_MARK}
+        <span style="display:inline-flex;align-items:center;justify-content:center;padding:3px 8px;border-radius:5px;background:#003087;color:#fff;font-size:10px;font-weight:700;letter-spacing:.02em;">Pay in 4</span>
+      </span>`;
+
     const METHODS = {
       paypal:    { label: 'PayPal',                logo: PAYPAL_MARK },
       card:      { label: 'Debit / Credit Card',   logo: CARD_MARKS },
+      paylater:  { label: 'Pay Later',             logo: PAYLATER_MARK },
       googlepay: { label: 'Google Pay',            logo: GOOGLE_PAY_MARK },
       applepay:  { label: 'Apple Pay',             logo: APPLE_PAY_MARK },
     };
@@ -282,6 +295,7 @@
     function initMethod(method) {
       if (method === 'paypal') initPayPal();
       else if (method === 'card') initCard();
+      else if (method === 'paylater') initPayLater();
       else if (method === 'googlepay') initGooglePay();
       else if (method === 'applepay') initApplePay();
     }
@@ -300,11 +314,12 @@
         const { clientToken } = await (await fetch('/api/client-token')).json();
 
         // 3. 双 namespace 加载两个 SDK 实例
-        //    SDK#1 → window.paypal     (buttons + card-fields, 无 token, 有 merchant-id + currency)
+        //    SDK#1 → window.paypal     (buttons + card-fields + paylater, 无 token, 有 merchant-id + currency)
         //    SDK#2 → window.ppWallet   (googlepay + applepay, 带 token, data-namespace)
+        //    enable-funding=paylater + buyer-country=AU：本账号 Pay Later 默认关闭，需显式激活 AU「Pay in 4」
         const ppAttrs = bnCode ? { 'data-partner-attribution-id': bnCode } : {};
         await loadScript(
-          `https://www.paypal.com/sdk/js?client-id=${clientId}&merchant-id=${merchantId}&components=buttons,card-fields&currency=AUD`,
+          `https://www.paypal.com/sdk/js?client-id=${clientId}&merchant-id=${merchantId}&components=buttons,card-fields&currency=AUD&enable-funding=paylater&buyer-country=AU`,
           ppAttrs
         );
         await loadScript(
@@ -320,7 +335,7 @@
         document.getElementById('method-card').style.display = 'block';
 
         // 默认选第一个可用方式
-        const firstOk = ['paypal', 'card', 'googlepay', 'applepay'].find(m => status[m].ok);
+        const firstOk = ['paypal', 'paylater', 'card', 'googlepay', 'applepay'].find(m => status[m].ok);
         if (firstOk) selectMethod(firstOk);
       } catch (err) {
         document.getElementById('loading').textContent = '加载失败: ' + err.message;
@@ -333,6 +348,7 @@
       const status = {
         paypal:    { ok: false, reason: '不可用' },
         card:      { ok: false, reason: '不可用' },
+        paylater:  { ok: false, reason: '不可用' },
         googlepay: { ok: false, reason: httpsHint },
         applepay:  { ok: false, reason: '仅 Safari' },
       };
@@ -344,6 +360,13 @@
       try {
         status.card.ok = !!(window.paypal?.CardFields &&
           window.paypal.CardFields({ createOrder, onApprove: () => {} }).isEligible());
+      } catch {}
+
+      // Pay Later — fundingSource PAYLATER 的 isEligible()
+      try {
+        status.paylater.ok = !!(window.paypal?.Buttons &&
+          window.paypal.Buttons({ fundingSource: window.paypal.FUNDING.PAYLATER, createOrder, onApprove: () => {} }).isEligible());
+        if (!status.paylater.ok) status.paylater.reason = '当前金额/地区不支持';
       } catch {}
 
       // Google Pay — config + isReadyToPay
@@ -386,7 +409,7 @@
     }
 
     function renderRadios(status) {
-      const order = ['paypal', 'card', 'googlepay', 'applepay'];
+      const order = ['paypal', 'paylater', 'card', 'googlepay', 'applepay'];
       const box = document.getElementById('pay-methods');
       box.innerHTML = order.map(m => {
         const st = status[m];
@@ -413,6 +436,22 @@
         onApprove: (data) => onApprove(data.orderID).catch(e => showResult('Capture failed: ' + e.message, true)),
         onError: (err) => showResult('PayPal error: ' + err, true),
       }).render('#paypal-button-container');
+    }
+
+    // ── Pay Later / BNPL（window.paypal，fundingSource PAYLATER，AU = Pay in 4）──
+    function initPayLater() {
+      const btn = window.paypal.Buttons({
+        fundingSource: window.paypal.FUNDING.PAYLATER,
+        style: { shape: 'rect', color: 'gold', label: 'pay' },
+        createOrder,
+        onApprove: (data) => onApprove(data.orderID).catch(e => showResult('Capture failed: ' + e.message, true)),
+        onError: (err) => showResult('Pay Later error: ' + err, true),
+      });
+      if (btn.isEligible()) {
+        btn.render('#paylater-button-container');
+      } else {
+        panelMsg('paylater', 'Pay Later 当前金额/地区不支持');
+      }
     }
 
     // ── Card Fields（window.paypal）──

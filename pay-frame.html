@@ -154,6 +154,7 @@
     function initPayPal() {
       paypal.Buttons({
         style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay' },
+        fundingSource: paypal.FUNDING.PAYPAL,
         createOrder,
         onApprove: (data) => onApprove(data.orderID).catch(e => notifyParent('Capture failed: ' + e.message, true)),
         onError: (err) => notifyParent('PayPal error: ' + err, true),

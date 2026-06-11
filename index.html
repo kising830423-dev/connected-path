@@ -84,13 +84,8 @@
       <h3>添加经销商</h3>
       <label>经销商名称</label>
       <input type="text" id="dealer-name" placeholder="e.g. Sydney CBD Motors" />
-      <div class="invite-box" id="invite-box">
-        <div class="invite-label">📎 邀请链接（发送给经销商完成 PayPal 授权）</div>
-        <div id="invite-url"></div>
-        <button class="btn-copy" onclick="copyInvite()">复制链接</button>
-      </div>
       <div class="error-msg" id="error-msg"></div>
-      <button class="btn-submit" id="btn-submit" onclick="submitOnboard()">生成邀请链接</button>
+      <button class="btn-submit" id="btn-submit" onclick="submitOnboard()">前往 PayPal 授权入驻</button>
       <button class="btn-cancel" onclick="closeAddModal()">关闭</button>
     </div>
   </div>
@@ -127,10 +122,9 @@
     function showAddModal() {
       document.getElementById('add-modal').classList.add('active');
       document.getElementById('dealer-name').value = '';
-      document.getElementById('invite-box').style.display = 'none';
       document.getElementById('error-msg').style.display = 'none';
       document.getElementById('btn-submit').disabled = false;
-      document.getElementById('btn-submit').textContent = '生成邀请链接';
+      document.getElementById('btn-submit').textContent = '前往 PayPal 授权入驻';
     }
 
     function closeAddModal() {
@@ -144,7 +138,7 @@
 
       const btn = document.getElementById('btn-submit');
       btn.disabled = true;
-      btn.textContent = '生成中...';
+      btn.textContent = '跳转中...';
       document.getElementById('error-msg').style.display = 'none';
 
       try {
@@ -156,21 +150,14 @@
         const data = await res.json();
         if (!res.ok) throw new Error(JSON.stringify(data.error));
 
-        document.getElementById('invite-url').textContent = data.inviteLink;
-        document.getElementById('invite-box').style.display = 'block';
-        btn.textContent = '✓ 链接已生成';
+        window.location.href = data.actionUrl;
       } catch (err) {
         const errEl = document.getElementById('error-msg');
         errEl.textContent = '生成失败：' + err.message;
         errEl.style.display = 'block';
         btn.disabled = false;
-        btn.textContent = '重试';
+        btn.textContent = '前往 PayPal 授权入驻';
       }
-    }
-
-    function copyInvite() {
-      const url = document.getElementById('invite-url').textContent;
-      navigator.clipboard.writeText(url).then(() => alert('链接已复制'));
     }
 
     async function registerApplePayAll() {

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SDK Conflict Test</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #1a1a1a; color: #0f0; font-size: 13px; }
+    .log { white-space: pre-wrap; line-height: 1.5; }
+    .err { color: #f55; }
+    .ok { color: #5f5; }
+    .info { color: #5cf; }
+    h2 { color: #fff; }
+    #containers > div { margin: 10px 0; padding: 8px; border: 1px dashed #444; }
+  </style>
+</head>
+<body>
+  <h2 id="title">SDK Conflict Test</h2>
+  <div class="log" id="log"></div>
+  <div id="containers">
+    <div id="paypal-button-container"></div>
+    <div id="card-number-field-container"></div>
+    <div id="card-expiry-field-container"></div>
+    <div id="card-cvv-field-container"></div>
+    <div id="gpay-container"></div>
+    <div id="applepay-container"></div>
+  </div>
+
+  <script src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js"></script>
+  <script src="https://pay.google.com/gp/p/js/pay.js" async></script>
+  <script>
+    const p = new URLSearchParams(location.search);
+    const scenario = p.get('scenario') || '1';
+    const dealerId = p.get('id') || '6DQ83FGGPSE3J';
+    const logEl = document.getElementById('log');
+    function log(msg, cls = '') { logEl.innerHTML += `<span class="${cls}">${msg}</span>\n`; }
+
+    // Capture global errors (atob crash etc.)
+    window.addEventListener('error', (e) => log('🔴 window.error: ' + (e.message || e.error), 'err'));
+    window.addEventListener('unhandledrejection', (e) => log('🔴 unhandledrejection: ' + (e.reason?.message || e.reason), 'err'));
+
+    const SCENARIOS = {
+      '1': { label: 'buttons + card-fields | merchant-id + currency | NO token', comps: 'buttons,card-fields', merchant: true, currency: true, token: false },
+      '2': { label: 'ALL 4 comps | merchant-id + currency + TOKEN', comps: 'buttons,card-fields,googlepay,applepay', merchant: true, currency: true, token: true },
+      '3': { label: 'googlepay + applepay | TOKEN, no merchant-id', comps: 'googlepay,applepay', merchant: false, currency: false, token: true },
+      '4': { label: 'ALL 4 comps | merchant-id + currency, NO token', comps: 'buttons,card-fields,googlepay,applepay', merchant: true, currency: true, token: false },
+      '5': { label: 'buttons + card + googlepay + applepay | merchant + currency + token, applepay needs merchant', comps: 'buttons,card-fields,googlepay,applepay', merchant: true, currency: true, token: true },
+    };
+
+    // ── Scenario 6: 双 namespace 双 SDK 实例（radio button 关键测试）──
+    async function dualNamespace() {
+      document.getElementById('title').textContent = 'Scenario 6: dual-namespace (buttons+card | wallet)';
+      log('▶ SDK#1 buttons+card (no token) → window.paypal', 'info');
+      log('▶ SDK#2 googlepay+applepay (token) → window.ppWallet [data-namespace]', 'info');
+      const { clientId } = await (await fetch('/api/client-id')).json();
+      const { clientToken } = await (await fetch('/api/client-token')).json();
+
+      // SDK #1 — default namespace window.paypal
+      await loadScript(`https://www.paypal.com/sdk/js?client-id=${clientId}&components=buttons,card-fields&merchant-id=${dealerId}&currency=AUD`, {});
+      log('SDK#1 loaded. window.paypal=' + !!window.paypal, window.paypal ? 'ok' : 'err');
+
+      // SDK #2 — custom namespace window.ppWallet
+      await loadScript(`https://www.paypal.com/sdk/js?client-id=${clientId}&components=googlepay,applepay&merchant-id=${dealerId}`,
+        { 'data-client-token': clientToken, 'data-namespace': 'ppWallet' });
+      log('SDK#2 loaded. window.ppWallet=' + !!window.ppWallet, window.ppWallet ? 'ok' : 'err');
+
+      // Verify both namespaces intact & non-colliding
+      log('--- after both loaded ---', 'info');
+      log('window.paypal.Buttons: ' + typeof window.paypal?.Buttons, window.paypal?.Buttons ? 'ok':'err');
+      log('window.paypal.CardFields: ' + typeof window.paypal?.CardFields, window.paypal?.CardFields ? 'ok':'err');
+      log('window.ppWallet.Googlepay: ' + typeof window.ppWallet?.Googlepay, window.ppWallet?.Googlepay ? 'ok':'err');
+      log('window.ppWallet.Applepay: ' + typeof window.ppWallet?.Applepay, window.ppWallet?.Applepay ? 'ok':'err');
+
+      // Try render buttons (from ns#1) — should NOT atob crash (no token in this SDK)
+      try {
+        const b = window.paypal.Buttons({ fundingSource: window.paypal.FUNDING.PAYPAL, createOrder: () => 'T', onApprove: () => {} });
+        await b.render('#paypal-button-container');
+        log('✅ ns#1 Buttons rendered (no atob crash)', 'ok');
+      } catch (e) { log('🔴 ns#1 Buttons: ' + e.message, 'err'); }
+
+      // CardFields from ns#1
+      try {
+        const cf = window.paypal.CardFields({ createOrder: () => 'T', onApprove: () => {} });
+        log('✅ ns#1 CardFields.isEligible()=' + cf.isEligible(), 'ok');
+      } catch (e) { log('🔴 ns#1 CardFields: ' + e.message, 'err'); }
+
+      // Wallet config from ns#2 (localhost CORS will block fetch, but checks SDK wiring)
+      try {
+        const c = await window.ppWallet.Applepay().config();
+        log('✅ ns#2 Applepay.config eligible=' + c.isEligible, 'ok');
+      } catch (e) { log('🔴 ns#2 Applepay.config: ' + e.message + ' (localhost CORS expected)', 'err'); }
+    }
+
+    function loadScript(src, attrs) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        Object.entries(attrs).forEach(([k, v]) => s.setAttribute(k, v));
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('script load failed: ' + src.slice(0, 60)));
+        document.head.appendChild(s);
+      });
+    }
+
+    (async () => {
+      if (scenario === '6') { return dualNamespace().catch(e => log('🔴 fatal: ' + e.message, 'err')); }
+      const cfg = SCENARIOS[scenario];
+      document.getElementById('title').textContent = `Scenario ${scenario}: ${cfg.label}`;
+      log('▶ ' + cfg.label, 'info');
+
+      const { clientId } = await (await fetch('/api/client-id')).json();
+      let url = `https://www.paypal.com/sdk/js?client-id=${clientId}&components=${cfg.comps}`;
+      if (cfg.merchant) url += `&merchant-id=${dealerId}`;
+      if (cfg.currency) url += `&currency=AUD`;
+      log('SDK URL: ' + url.replace(clientId, clientId.slice(0,10)+'...'), 'info');
+
+      const s = document.createElement('script');
+      s.src = url;
+      if (cfg.token) {
+        const { clientToken } = await (await fetch('/api/client-token')).json();
+        s.setAttribute('data-client-token', clientToken);
+        log('+ data-client-token set (' + clientToken.slice(0,12) + '...)', 'info');
+      }
+      s.onload = () => {
+        log('✅ SDK script onload fired', 'ok');
+        log('window.paypal exists: ' + !!window.paypal, window.paypal ? 'ok' : 'err');
+        if (!window.paypal) return;
+        log('paypal.Buttons: ' + typeof window.paypal.Buttons, 'info');
+        log('paypal.CardFields: ' + typeof window.paypal.CardFields, 'info');
+        log('paypal.Googlepay: ' + typeof window.paypal.Googlepay, 'info');
+        log('paypal.Applepay: ' + typeof window.paypal.Applepay, 'info');
+
+        // Try to actually init each available component
+        setTimeout(() => tryInit(), 500);
+      };
+      s.onerror = () => log('🔴 SDK script FAILED to load', 'err');
+      document.head.appendChild(s);
+
+      function tryInit() {
+        // Buttons
+        if (window.paypal?.Buttons) {
+          try {
+            const b = paypal.Buttons({ fundingSource: paypal.FUNDING.PAYPAL, createOrder: () => 'TEST', onApprove: () => {} });
+            log('Buttons.isEligible(): ' + (b.isEligible ? b.isEligible() : 'n/a'), 'ok');
+            b.render('#paypal-button-container').then(() => log('✅ Buttons rendered', 'ok')).catch(e => log('🔴 Buttons render: ' + e.message, 'err'));
+          } catch (e) { log('🔴 Buttons init threw: ' + e.message, 'err'); }
+        }
+        // CardFields
+        if (window.paypal?.CardFields) {
+          try {
+            const cf = paypal.CardFields({ createOrder: () => 'TEST', onApprove: () => {} });
+            log('CardFields.isEligible(): ' + cf.isEligible(), cf.isEligible() ? 'ok' : 'err');
+          } catch (e) { log('🔴 CardFields init threw: ' + e.message, 'err'); }
+        }
+        // Googlepay
+        if (window.paypal?.Googlepay) {
+          paypal.Googlepay().config()
+            .then(c => log('✅ Googlepay.config() ok, eligible=' + c.isEligible, 'ok'))
+            .catch(e => log('🔴 Googlepay.config(): ' + e.message, 'err'));
+        }
+        // Applepay
+        if (window.paypal?.Applepay) {
+          paypal.Applepay().config()
+            .then(c => log('✅ Applepay.config() ok, eligible=' + c.isEligible, 'ok'))
+            .catch(e => log('🔴 Applepay.config(): ' + e.message, 'err'));
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

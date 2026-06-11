@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connected Path — 车型展厅</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; min-height: 100vh; color: #1a1a1a; }
+
+    .header { background: linear-gradient(135deg, #003087 0%, #0070ba 100%); color: #fff; padding: 48px 20px 40px; text-align: center; }
+    .header-tag { font-size: 13px; opacity: .7; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
+    .header h1 { font-size: 32px; font-weight: 800; margin-bottom: 8px; }
+    .header p { font-size: 15px; opacity: .8; }
+
+    .cars { max-width: 900px; margin: 40px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; }
+
+    .car-card { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,.08); transition: transform .2s, box-shadow .2s; }
+    .car-card:hover { transform: translateY(-4px); box-shadow: 0 8px 32px rgba(0,0,0,.13); }
+
+    .car-visual { height: 220px; display: flex; align-items: center; justify-content: center; position: relative; }
+    .car-visual.blue-bg { background: linear-gradient(135deg, #e8f0fe 0%, #c5d5ff 100%); }
+    .car-visual.dark-bg { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); }
+    .car-svg { width: 240px; height: auto; }
+    .car-badge { position: absolute; top: 16px; left: 16px; background: #003087; color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; letter-spacing: .05em; }
+    .car-badge.luxury { background: #b8860b; }
+
+    .car-body { padding: 24px; }
+    .car-model { font-size: 11px; color: #888; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+    .car-name { font-size: 26px; font-weight: 800; color: #003087; margin-bottom: 4px; }
+    .car-sub { font-size: 14px; color: #888; margin-bottom: 18px; }
+
+    .car-specs { display: flex; gap: 16px; margin-bottom: 20px; }
+    .spec { text-align: center; flex: 1; }
+    .spec-val { font-size: 16px; font-weight: 700; color: #1a1a1a; }
+    .spec-key { font-size: 11px; color: #aaa; margin-top: 2px; }
+
+    .car-price { border-top: 1px solid #f0f0f0; padding-top: 18px; margin-bottom: 20px; }
+    .price-full { font-size: 13px; color: #aaa; margin-bottom: 4px; }
+    .price-full span { text-decoration: line-through; }
+    .price-deposit-row { display: flex; align-items: baseline; gap: 8px; }
+    .deposit-label { font-size: 13px; color: #555; font-weight: 600; }
+    .deposit-amount { font-size: 28px; font-weight: 800; color: #003087; }
+    .deposit-currency { font-size: 14px; color: #888; }
+
+    .dealer-row { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; font-size: 13px; color: #888; }
+    .dealer-dot { width: 8px; height: 8px; border-radius: 50%; background: #28a745; flex-shrink: 0; }
+    .dealer-name { color: #555; font-weight: 600; }
+
+    .btn-deposit { width: 100%; padding: 16px; background: #003087; color: #fff; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; letter-spacing: .02em; transition: background .2s; }
+    .btn-deposit:hover { background: #002070; }
+
+    .footer { text-align: center; padding: 32px 16px; font-size: 13px; color: #aaa; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-tag">🚗 Connected Path</div>
+    <h1>选择您的座驾</h1>
+    <p>支付定金，锁定您的专属车辆</p>
+  </div>
+
+  <div class="cars">
+
+    <!-- Car 1: CP-X1 SUV → Alex -->
+    <div class="car-card">
+      <div class="car-visual blue-bg">
+        <span class="car-badge">SUV</span>
+        <svg class="car-svg" viewBox="0 0 240 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Body -->
+          <rect x="20" y="50" width="200" height="34" rx="8" fill="#003087"/>
+          <!-- Roof -->
+          <path d="M60 50 Q70 20 90 18 L160 18 Q180 18 185 50Z" fill="#003087"/>
+          <!-- Windows -->
+          <path d="M72 48 Q78 26 92 24 L118 24 L118 48Z" fill="#a8c4e8" opacity=".8"/>
+          <path d="M122 48 L122 24 L158 24 Q172 24 178 48Z" fill="#a8c4e8" opacity=".8"/>
+          <!-- Wheels -->
+          <circle cx="65" cy="84" r="16" fill="#1a1a2e"/>
+          <circle cx="65" cy="84" r="9" fill="#c0c8d8"/>
+          <circle cx="175" cy="84" r="16" fill="#1a1a2e"/>
+          <circle cx="175" cy="84" r="9" fill="#c0c8d8"/>
+          <!-- Lights -->
+          <rect x="20" y="56" width="12" height="8" rx="2" fill="#ffd700"/>
+          <rect x="208" y="56" width="12" height="8" rx="2" fill="#ff6b6b"/>
+        </svg>
+      </div>
+      <div class="car-body">
+        <div class="car-model">Connected Path</div>
+        <div class="car-name">CP-X1</div>
+        <div class="car-sub">7座豪华四驱 SUV · 2025款</div>
+        <div class="car-specs">
+          <div class="spec"><div class="spec-val">2.0T</div><div class="spec-key">排量</div></div>
+          <div class="spec"><div class="spec-val">7座</div><div class="spec-key">座位</div></div>
+          <div class="spec"><div class="spec-val">四驱</div><div class="spec-key">驱动</div></div>
+          <div class="spec"><div class="spec-val">265匹</div><div class="spec-key">马力</div></div>
+        </div>
+        <div class="car-price">
+          <div class="price-full">整车价格 <span>AUD 89,900</span></div>
+          <div class="price-deposit-row">
+            <span class="deposit-label">预订定金</span>
+            <span class="deposit-amount">5,000</span>
+            <span class="deposit-currency">AUD</span>
+          </div>
+        </div>
+        <div class="dealer-row">
+          <div class="dealer-dot"></div>
+          经授权经销商：<span class="dealer-name">Alex Motors</span>
+        </div>
+        <button class="btn-deposit" onclick="payDeposit('6DQ83FGGPSE3J', 5000, 'CP-X1 SUV 预订定金')">
+          立即支付定金
+        </button>
+      </div>
+    </div>
+
+    <!-- Car 2: CP-E5 Sedan → Alex Lu's Test Store -->
+    <div class="car-card">
+      <div class="car-visual dark-bg">
+        <span class="car-badge luxury">SEDAN</span>
+        <svg class="car-svg" viewBox="0 0 240 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Body -->
+          <rect x="15" y="54" width="210" height="30" rx="8" fill="#c0a060"/>
+          <!-- Roof (lower, sleeker) -->
+          <path d="M55 54 Q65 26 85 22 L160 22 Q178 22 188 54Z" fill="#c0a060"/>
+          <!-- Windows -->
+          <path d="M68 52 Q74 30 88 27 L115 27 L115 52Z" fill="#ffd700" opacity=".25"/>
+          <path d="M119 52 L119 27 L156 27 Q170 28 175 52Z" fill="#ffd700" opacity=".25"/>
+          <!-- Wheels -->
+          <circle cx="62" cy="84" r="16" fill="#111"/>
+          <circle cx="62" cy="84" r="9" fill="#888"/>
+          <circle cx="178" cy="84" r="16" fill="#111"/>
+          <circle cx="178" cy="84" r="9" fill="#888"/>
+          <!-- Lights -->
+          <rect x="15" y="59" width="14" height="7" rx="2" fill="#ffd700"/>
+          <rect x="211" y="59" width="14" height="7" rx="2" fill="#ff4444"/>
+          <!-- Chrome strip -->
+          <rect x="15" y="72" width="210" height="3" rx="1.5" fill="#e8c870" opacity=".6"/>
+        </svg>
+      </div>
+      <div class="car-body">
+        <div class="car-model">Connected Path</div>
+        <div class="car-name">CP-E5</div>
+        <div class="car-sub">行政豪华轿车 · 2025款</div>
+        <div class="car-specs">
+          <div class="spec"><div class="spec-val">1.5T</div><div class="spec-key">排量</div></div>
+          <div class="spec"><div class="spec-val">5座</div><div class="spec-key">座位</div></div>
+          <div class="spec"><div class="spec-val">前驱</div><div class="spec-key">驱动</div></div>
+          <div class="spec"><div class="spec-val">184匹</div><div class="spec-key">马力</div></div>
+        </div>
+        <div class="car-price">
+          <div class="price-full">整车价格 <span>AUD 65,800</span></div>
+          <div class="price-deposit-row">
+            <span class="deposit-label">预订定金</span>
+            <span class="deposit-amount">3,000</span>
+            <span class="deposit-currency">AUD</span>
+          </div>
+        </div>
+        <div class="dealer-row">
+          <div class="dealer-dot"></div>
+          经授权经销商：<span class="dealer-name">Alex Lu's Test Store</span>
+        </div>
+        <button class="btn-deposit" onclick="payDeposit('HMBYLA4X84WBW', 3000, 'CP-E5 Sedan 预订定金')">
+          立即支付定金
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    定金一经支付不可退款 · 支付成功后销售顾问将在 24 小时内与您联系<br>
+    Powered by PayPal PPCP · Connected Path © 2025
+  </div>
+
+  <script>
+    function payDeposit(merchantId, amount, desc) {
+      const url = `/checkout.html?id=${merchantId}&amount=${amount}&desc=${encodeURIComponent(desc)}&lock=1`;
+      window.location.href = url;
+    }
+  </script>
+</body>
+</html>

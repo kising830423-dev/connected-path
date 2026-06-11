@@ -12,6 +12,11 @@
     .brand h1 { font-size: 14px; color: #888; font-weight: 400; margin-bottom: 4px; }
     .brand h2 { font-size: 22px; font-weight: 700; color: #003087; }
     .brand p { font-size: 13px; color: #aaa; margin-top: 4px; }
+    .deposit-banner { background: linear-gradient(135deg, #003087, #0070ba); color: #fff; border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; display: none; }
+    .deposit-banner .db-label { font-size: 12px; opacity: .75; margin-bottom: 4px; }
+    .deposit-banner .db-desc { font-size: 16px; font-weight: 700; }
+    .deposit-banner .db-amount { font-size: 28px; font-weight: 800; margin-top: 4px; }
+    input[type="number"]:read-only { background: #f5f5f5; color: #888; cursor: default; }
     .card { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); margin-bottom: 16px; }
     .card h3 { font-size: 14px; color: #888; font-weight: 600; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .05em; }
     label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; }
@@ -35,6 +40,13 @@
       <h1>🚗 Connected Path</h1>
       <h2 id="dealer-name">Loading...</h2>
       <p>Powered by PayPal</p>
+    </div>
+
+    <!-- Deposit Banner (shown when coming from showroom) -->
+    <div class="deposit-banner" id="deposit-banner">
+      <div class="db-label">预订定金</div>
+      <div class="db-desc" id="deposit-desc"></div>
+      <div class="db-amount" id="deposit-amount-display"></div>
     </div>
 
     <!-- Amount Input -->
@@ -75,10 +87,31 @@
   <script>
     const params = new URLSearchParams(window.location.search);
     const merchantId = params.get('id');
+    const urlAmount = params.get('amount');
+    const urlDesc = params.get('desc');
+    const urlLock = params.get('lock') === '1';
     let currentMethod = 'paypal';
     let dealerLoaded = false;
 
     if (!merchantId) document.getElementById('dealer-name').textContent = 'Invalid link';
+
+    // 展厅定金模式：预填并锁定金额
+    if (urlAmount) {
+      const amtInput = document.getElementById('amount');
+      amtInput.value = urlAmount;
+      if (urlLock) amtInput.readOnly = true;
+    }
+    if (urlDesc) {
+      document.getElementById('description').value = urlDesc;
+    }
+    if (urlLock && urlAmount && urlDesc) {
+      const banner = document.getElementById('deposit-banner');
+      banner.style.display = 'block';
+      document.getElementById('deposit-desc').textContent = urlDesc;
+      document.getElementById('deposit-amount-display').textContent = `AUD ${Number(urlAmount).toLocaleString()}`;
+      // 隐藏 Amount 输入卡片，banner 已展示
+      document.querySelector('.card').style.display = 'none';
+    }
 
     // 加载经销商名称
     (async () => {

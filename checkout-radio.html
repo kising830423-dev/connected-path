@@ -241,9 +241,28 @@
       </svg>
       <span style="font-weight:600; font-size:15px; color:#5f6368;">Pay</span>`;
 
+    // 官方 PayPal 双色 logo
+    const PAYPAL_MARK = `
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#253B80" d="M9.86 3.78h5.53c1.9 0 3.39.43 4.13 1.4.75.86.97 1.8.75 3.19-.02.1-.04.2-.06.3-.68 3.48-3 4.68-5.95 4.68h-1.51a.766.766 0 0 0-.76.65l-.86 5.44H6.78a.469.469 0 0 1-.46-.54L9.08 4.45a.79.79 0 0 1 .78-.67z"/>
+        <path fill="#179BD7" d="M20.07 8.48c.49.31.84.82.98 1.39.18.75.18 1.62-.02 2.66-.71 3.68-3.17 4.95-6.3 4.95h-.49c-.38 0-.7.28-.76.65l-.81 5.15a.405.405 0 0 1-.4.34H9.45a.286.286 0 0 1-.28-.33l1.14-7.24a.766.766 0 0 1 .76-.65h1.51c2.96 0 5.28-1.2 5.96-4.68.2-1.03.1-1.88-.43-2.49z" opacity=".7"/>
+      </svg>`;
+
+    // 三大卡组：Visa / Mastercard / Amex
+    const CARD_MARKS = `
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:20px;border:1px solid #e6e8ec;border-radius:4px;background:#fff;font-style:italic;font-weight:800;font-size:10px;color:#1434CB;letter-spacing:-.3px;">VISA</span>
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:20px;border:1px solid #e6e8ec;border-radius:4px;background:#fff;">
+        <svg width="24" height="15" viewBox="0 0 24 15" aria-hidden="true">
+          <circle cx="9" cy="7.5" r="6.5" fill="#EB001B"/>
+          <circle cx="15" cy="7.5" r="6.5" fill="#F79E1B"/>
+          <path d="M12 2.6a6.49 6.49 0 0 1 0 9.8 6.49 6.49 0 0 1 0-9.8z" fill="#FF5F00"/>
+        </svg>
+      </span>
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:20px;border-radius:4px;background:#1F72CD;font-weight:800;font-size:7px;color:#fff;letter-spacing:.2px;">AMEX</span>`;
+
     const METHODS = {
-      paypal:    { label: 'PayPal',                logo: '🅿️' },
-      card:      { label: 'Debit / Credit Card',   logo: '💳' },
+      paypal:    { label: 'PayPal',                logo: PAYPAL_MARK },
+      card:      { label: 'Debit / Credit Card',   logo: CARD_MARKS },
       googlepay: { label: 'Google Pay',            logo: GOOGLE_PAY_MARK },
       applepay:  { label: 'Apple Pay',             logo: APPLE_PAY_MARK },
     };

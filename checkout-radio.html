@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout (Radio) — Connected Path</title>
+  <!-- 钱包 SDK：Apple Pay Web Component + Google pay.js -->
+  <script src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js"></script>
+  <script src="https://pay.google.com/gp/p/js/pay.js" async></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 40px 16px; }
+    .container { max-width: 480px; width: 100%; }
+
+    .brand { text-align: center; margin-bottom: 24px; }
+    .brand h1 { font-size: 14px; color: #888; font-weight: 400; margin-bottom: 4px; }
+    .brand h2 { font-size: 22px; font-weight: 700; color: #003087; }
+    .brand p { font-size: 13px; color: #aaa; margin-top: 4px; }
+
+    .mode-pill { display: inline-block; background: #e8f0ff; color: #0050c8; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; margin-top: 6px; letter-spacing: .03em; }
+
+    .deposit-banner { background: linear-gradient(135deg, #003087, #0070ba); color: #fff; border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; display: none; }
+    .deposit-banner .db-label { font-size: 12px; opacity: .75; margin-bottom: 4px; }
+    .deposit-banner .db-desc { font-size: 16px; font-weight: 700; }
+    .deposit-banner .db-amount { font-size: 28px; font-weight: 800; margin-top: 4px; }
+
+    .card { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); margin-bottom: 16px; }
+    .card h3 { font-size: 14px; color: #888; font-weight: 600; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .05em; }
+    label.amt-label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; }
+    input[type="number"] { width: 100%; padding: 14px; border: 1.5px solid #e0e0e0; border-radius: 10px; font-size: 20px; outline: none; transition: border .2s; }
+    input[type="number"]:focus { border-color: #0070ba; }
+    .amount-row { display: flex; gap: 12px; align-items: flex-end; }
+    .amount-row .field { flex: 1; }
+    .currency-badge { padding: 14px 16px; background: #f5f5f5; border: 1.5px solid #e0e0e0; border-radius: 10px; font-size: 16px; font-weight: 700; color: #003087; width: 72px; text-align: center; }
+
+    /* ── Radio 支付方式选择 ── */
+    .pay-methods { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+    .pay-option {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px;
+      border: 2px solid #e6e8ec; border-radius: 12px;
+      cursor: pointer; transition: all .15s; background: #fff;
+    }
+    .pay-option:hover { border-color: #b8c4d8; }
+    .pay-option.active { border-color: #0050c8; background: #f4f8ff; }
+    .pay-option .radio-dot {
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 2px solid #c0c8d4; flex-shrink: 0; position: relative; transition: all .15s;
+    }
+    .pay-option.active .radio-dot { border-color: #0050c8; }
+    .pay-option.active .radio-dot::after {
+      content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #0050c8;
+    }
+    .pay-option .opt-label { font-size: 15px; font-weight: 600; color: #1a1a1a; flex: 1; }
+    .pay-option .opt-logo { height: 20px; display: flex; align-items: center; gap: 6px; }
+    .pay-option.disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── 各支付方式面板 ── */
+    .pay-panel { display: none; margin-top: 4px; }
+    .pay-panel.active { display: block; }
+
+    /* Card Fields 样式 */
+    .field-wrap { border: 1.5px solid #e0e0e0; border-radius: 10px; overflow: hidden; margin-bottom: 10px; transition: border-color .2s; background: #fff; }
+    .field-wrap:focus-within { border-color: #003087; }
+    .field-wrap.field-error, .field-wrap.field-error:focus-within { border-color: #d9534f; }
+    #cardName, #cardNumber, #cardExpiry, #cardCvv { height: 48px; }
+    .row-2 { display: flex; gap: 10px; margin-bottom: 10px; }
+    .row-2 .field-wrap { flex: 1; margin-bottom: 0; }
+    .btn-pay-card { width: 100%; padding: 14px; background: #003087; color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+    .btn-pay-card:hover { background: #002070; }
+
+    .panel-msg { font-size: 13px; color: #999; text-align: center; padding: 10px 0; }
+
+    #result-message { margin-top: 16px; padding: 14px; border-radius: 10px; font-size: 14px; display: none; }
+    #result-message.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; display: block; }
+    #result-message.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; display: block; }
+
+    .loading { text-align: center; color: #aaa; font-size: 14px; padding: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="brand">
+      <h1>🚗 Connected Path</h1>
+      <h2 id="dealer-name">Loading...</h2>
+      <p>Powered by PayPal</p>
+      <span class="mode-pill">Radio 单页模式 · 双 namespace</span>
+    </div>
+
+    <!-- Deposit Banner (展厅定金模式) -->
+    <div class="deposit-banner" id="deposit-banner">
+      <div class="db-label">预订定金</div>
+      <div class="db-desc" id="deposit-desc"></div>
+      <div class="db-amount" id="deposit-amount-display"></div>
+    </div>
+
+    <!-- Amount Input (非锁定模式) -->
+    <div class="card" id="amount-card">
+      <h3>Payment Details</h3>
+      <div class="amount-row">
+        <div class="field">
+          <label class="amt-label">Amount</label>
+          <input type="number" id="amount" placeholder="0.00" min="0.01" step="0.01" value="10.00" />
+        </div>
+        <div>
+          <label class="amt-label">Currency</label>
+          <div class="currency-badge">AUD</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment Methods -->
+    <div class="card" id="method-card" style="display:none;">
+      <h3>Payment Method</h3>
+
+      <div class="pay-methods" id="pay-methods">
+        <!-- radio options 动态生成 -->
+      </div>
+
+      <!-- 各方式面板 -->
+      <div class="pay-panel" id="panel-paypal">
+        <div id="paypal-button-container"></div>
+        <div class="panel-msg" id="msg-paypal" style="display:none;"></div>
+      </div>
+
+      <div class="pay-panel" id="panel-card">
+        <div class="field-wrap"><div id="cardName"></div></div>
+        <div class="field-wrap"><div id="cardNumber"></div></div>
+        <div class="row-2">
+          <div class="field-wrap"><div id="cardExpiry"></div></div>
+          <div class="field-wrap"><div id="cardCvv"></div></div>
+        </div>
+        <button class="btn-pay-card" id="card-pay-btn">Pay with Card</button>
+        <div class="panel-msg" id="msg-card" style="display:none;"></div>
+      </div>
+
+      <div class="pay-panel" id="panel-googlepay">
+        <div id="gpay-container" style="min-height:44px;"></div>
+        <div class="panel-msg" id="msg-googlepay" style="display:none;"></div>
+      </div>
+
+      <div class="pay-panel" id="panel-applepay">
+        <div id="applepay-container" style="min-height:44px;"></div>
+        <div class="panel-msg" id="msg-applepay" style="display:none;"></div>
+      </div>
+    </div>
+
+    <div class="loading" id="loading">⏳ 加载支付方式中...</div>
+
+    <div id="result-message"></div>
+  </div>
+
+  <script>
+    // ── URL 参数 ──
+    const params = new URLSearchParams(location.search);
+    const merchantId = params.get('id');
+    const urlAmount = params.get('amount');
+    const urlDesc = params.get('desc') || '';
+    const urlLock = params.get('lock') === '1';
+    let amount = urlAmount || document.getElementById('amount').value;
+
+    if (!merchantId) {
+      document.getElementById('dealer-name').textContent = 'Invalid link';
+      document.getElementById('loading').style.display = 'none';
+    }
+
+    // 锁定/定金模式
+    if (urlAmount) document.getElementById('amount').value = urlAmount;
+    if (urlLock && urlAmount) {
+      document.getElementById('amount-card').style.display = 'none';
+      const banner = document.getElementById('deposit-banner');
+      banner.style.display = 'block';
+      document.getElementById('deposit-desc').textContent = urlDesc || '预订定金';
+      document.getElementById('deposit-amount-display').textContent = `AUD ${Number(urlAmount).toLocaleString()}`;
+    }
+
+    document.getElementById('amount').addEventListener('input', (e) => { amount = e.target.value; });
+
+    function getAmount() {
+      const v = parseFloat(amount || '0');
+      return v > 0 ? v.toFixed(2) : null;
+    }
+
+    // ── 结果提示 ──
+    function showResult(text, isError) {
+      const el = document.getElementById('result-message');
+      el.textContent = text;
+      el.className = isError ? 'error' : 'success';
+    }
+    function panelMsg(method, text) {
+      const el = document.getElementById('msg-' + method);
+      el.textContent = text; el.style.display = 'block';
+    }
+
+    // ── 公共订单接口（后端零改动）──
+    async function createOrder() {
+      const amt = getAmount();
+      if (!amt) { showResult('Please enter a valid amount', true); throw new Error('No amount'); }
+      const res = await fetch('/api/orders/create', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ merchantId, amount: amt, description: urlDesc }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(JSON.stringify(data.error));
+      return data.id;
+    }
+    async function onApprove(orderID) {
+      const res = await fetch('/api/orders/capture', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderID, merchantId }),
+      });
+      const order = await res.json();
+      if (!res.ok) throw new Error(JSON.stringify(order.error));
+      const cap = order?.purchase_units?.[0]?.payments?.captures?.[0];
+      showResult(`✓ Payment ${cap?.status}! Capture ID: ${cap?.id}`, false);
+    }
+
+    // ── SDK 加载工具 ──
+    function loadScript(src, attrs = {}) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        Object.entries(attrs).forEach(([k, v]) => s.setAttribute(k, v));
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('SDK load failed'));
+        document.head.appendChild(s);
+      });
+    }
+
+    // ── 方式元数据 ──
+    const METHODS = {
+      paypal:    { label: 'PayPal',                logo: '🅿️' },
+      card:      { label: 'Debit / Credit Card',   logo: '💳' },
+      googlepay: { label: 'Google Pay',            logo: 'G Pay' },
+      applepay:  { label: 'Apple Pay',             logo: '🍎 Pay' },
+    };
+
+    const inited = {};
+    let currentMethod = null;
+
+    function selectMethod(method) {
+      currentMethod = method;
+      document.querySelectorAll('.pay-option').forEach(o =>
+        o.classList.toggle('active', o.dataset.method === method));
+      document.querySelectorAll('.pay-panel').forEach(p =>
+        p.classList.toggle('active', p.id === 'panel-' + method));
+      if (!inited[method]) { inited[method] = true; initMethod(method); }
+    }
+
+    function initMethod(method) {
+      if (method === 'paypal') initPayPal();
+      else if (method === 'card') initCard();
+      else if (method === 'googlepay') initGooglePay();
+      else if (method === 'applepay') initApplePay();
+    }
+
+    // ── 主流程 ──
+    (async () => {
+      if (!merchantId) return;
+      try {
+        // 1. 经销商名称
+        const dealer = await (await fetch(`/api/dealers/${merchantId}`)).json();
+        document.getElementById('dealer-name').textContent = dealer.name || merchantId;
+        document.title = `${dealer.name} — Checkout`;
+
+        // 2. 凭证
+        const { clientId, bnCode } = await (await fetch('/api/client-id')).json();
+        const { clientToken } = await (await fetch('/api/client-token')).json();
+
+        // 3. 双 namespace 加载两个 SDK 实例
+        //    SDK#1 → window.paypal     (buttons + card-fields, 无 token, 有 merchant-id + currency)
+        //    SDK#2 → window.ppWallet   (googlepay + applepay, 带 token, data-namespace)
+        const ppAttrs = bnCode ? { 'data-partner-attribution-id': bnCode } : {};
+        await loadScript(
+          `https://www.paypal.com/sdk/js?client-id=${clientId}&merchant-id=${merchantId}&components=buttons,card-fields&currency=AUD`,
+          ppAttrs
+        );
+        await loadScript(
+          `https://www.paypal.com/sdk/js?client-id=${clientId}&merchant-id=${merchantId}&components=googlepay,applepay`,
+          { 'data-client-token': clientToken, 'data-namespace': 'ppWallet' }
+        );
+
+        // 4. 资格检测 → 生成可用 radio
+        const available = await detectEligibility();
+        renderRadios(available);
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('method-card').style.display = 'block';
+
+        // 默认选第一个可用方式
+        if (available.length) selectMethod(available[0]);
+        else document.getElementById('method-card').innerHTML = '<div class="panel-msg">无可用支付方式</div>';
+      } catch (err) {
+        document.getElementById('loading').textContent = '加载失败: ' + err.message;
+      }
+    })();
+
+    // ── 资格检测 ──
+    async function detectEligibility() {
+      const list = [];
+      // PayPal — 基本恒可用
+      if (window.paypal?.Buttons) list.push('paypal');
+      // Card — CardFields.isEligible()
+      try { if (window.paypal?.CardFields && window.paypal.CardFields({ createOrder, onApprove: () => {} }).isEligible()) list.push('card'); } catch {}
+      // Google Pay — config + isReadyToPay
+      try {
+        const cfg = await window.ppWallet.Googlepay().config();
+        if (cfg.isEligible) {
+          await waitFor(() => window.google?.payments?.api, 6000);
+          const client = new google.payments.api.PaymentsClient({ environment: 'TEST' });
+          const r = await client.isReadyToPay({ apiVersion: cfg.apiVersion, apiVersionMinor: cfg.apiVersionMinor, allowedPaymentMethods: cfg.allowedPaymentMethods });
+          if (r.result) list.push('googlepay');
+        }
+      } catch (e) { console.warn('[GooglePay eligibility]', e.message); }
+      // Apple Pay — ApplePaySession + config
+      try {
+        if (window.ApplePaySession?.supportsVersion(4) && ApplePaySession.canMakePayments()) {
+          const cfg = await window.ppWallet.Applepay().config();
+          if (cfg.isEligible) list.push('applepay');
+        }
+      } catch (e) { console.warn('[ApplePay eligibility]', e.message); }
+      return list;
+    }
+
+    function waitFor(cond, timeout = 5000) {
+      return new Promise((resolve, reject) => {
+        if (cond()) return resolve();
+        let n = 0; const step = 150;
+        const t = setInterval(() => {
+          if (cond()) { clearInterval(t); resolve(); }
+          else if ((n += step) > timeout) { clearInterval(t); reject(new Error('timeout')); }
+        }, step);
+      });
+    }
+
+    function renderRadios(available) {
+      const box = document.getElementById('pay-methods');
+      box.innerHTML = available.map(m => `
+        <div class="pay-option" data-method="${m}" onclick="selectMethod('${m}')">
+          <div class="radio-dot"></div>
+          <div class="opt-label">${METHODS[m].label}</div>
+          <div class="opt-logo">${METHODS[m].logo}</div>
+        </div>
+      `).join('');
+    }
+
+    // ── PayPal（window.paypal，无 token，fundingSource 仅 PayPal）──
+    function initPayPal() {
+      window.paypal.Buttons({
+        style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay' },
+        fundingSource: window.paypal.FUNDING.PAYPAL,
+        createOrder,
+        onApprove: (data) => onApprove(data.orderID).catch(e => showResult('Capture failed: ' + e.message, true)),
+        onError: (err) => showResult('PayPal error: ' + err, true),
+      }).render('#paypal-button-container');
+    }
+
+    // ── Card Fields（window.paypal）──
+    function initCard() {
+      const cardFields = window.paypal.CardFields({
+        createOrder,
+        onApprove: (data) => onApprove(data.orderID).catch(e => showResult('Capture failed: ' + e.message, true)),
+        onError: (err) => showResult('Card error: ' + err, true),
+        style: {
+          input: { 'font-size': '15px', color: '#1a1a1a', padding: '0 14px', border: 'none', outline: 'none', 'box-shadow': 'none', background: 'transparent' },
+          '.invalid': { color: '#1a1a1a', border: 'none', 'box-shadow': 'none' },
+          ':focus': { color: '#1a1a1a', border: 'none', outline: 'none', 'box-shadow': 'none' },
+          '::placeholder': { color: '#aaa' },
+        },
+        inputEvents: {
+          onChange: ({ fields = {} }) => {
+            const map = { cardNumber: 'cardNumber', expirationDate: 'cardExpiry', cvv: 'cardCvv', cardholderName: 'cardName' };
+            Object.entries(fields).forEach(([key, info]) => {
+              const el = document.getElementById(map[key]); if (!el) return;
+              const wrap = el.closest('.field-wrap'); if (!wrap) return;
+              wrap.classList.toggle('field-error', !info.isPotentiallyValid && !info.isEmpty);
+            });
+          },
+        },
+      });
+      if (cardFields.isEligible()) {
+        cardFields.NameField().render('#cardName');
+        cardFields.NumberField().render('#cardNumber');
+        cardFields.ExpiryField().render('#cardExpiry');
+        cardFields.CVVField().render('#cardCvv');
+        document.getElementById('card-pay-btn').addEventListener('click', async () => {
+          if (!getAmount()) return showResult('Please enter a valid amount', true);
+          try { await cardFields.submit(); } catch (err) { showResult('Card payment failed: ' + err, true); }
+        });
+      } else { panelMsg('card', 'Card not available'); }
+    }
+
+    // ── Google Pay（window.ppWallet）──
+    async function initGooglePay() {
+      try {
+        const config = await window.ppWallet.Googlepay().config();
+        await waitFor(() => window.google?.payments?.api, 6000);
+        const client = new google.payments.api.PaymentsClient({
+          environment: 'TEST',
+          paymentDataCallbacks: {
+            onPaymentAuthorized: async (paymentData) => {
+              try {
+                const orderId = await createOrder();
+                const { status } = await window.ppWallet.Googlepay().confirmOrder({ orderId, paymentMethodData: paymentData.paymentMethodData });
+                if (status === 'PAYER_ACTION_REQUIRED') await window.ppWallet.Googlepay().initiatePayerAction({ orderId });
+                await onApprove(orderId);
+                return { transactionState: 'SUCCESS' };
+              } catch (err) {
+                showResult('Google Pay failed: ' + err.message, true);
+                return { transactionState: 'ERROR', error: { message: err.message } };
+              }
+            },
+          },
+        });
+        const { apiVersion, apiVersionMinor, allowedPaymentMethods, merchantInfo } = config;
+        const btn = client.createButton({
+          buttonSizeMode: 'fill',
+          onClick: async () => {
+            if (!getAmount()) return showResult('Please enter an amount first', true);
+            await client.loadPaymentData({
+              apiVersion, apiVersionMinor, allowedPaymentMethods,
+              transactionInfo: { currencyCode: 'AUD', totalPriceStatus: 'FINAL', totalPrice: getAmount() },
+              merchantInfo, callbackIntents: ['PAYMENT_AUTHORIZATION'],
+            });
+          },
+        });
+        btn.style.width = '100%';
+        document.getElementById('gpay-container').appendChild(btn);
+      } catch (err) { panelMsg('googlepay', 'Google Pay: ' + err.message); }
+    }
+
+    // ── Apple Pay（window.ppWallet）──
+    async function initApplePay() {
+      try {
+        const applepay = window.ppWallet.Applepay();
+        const config = await applepay.config();
+        if (!config.isEligible) { panelMsg('applepay', 'Apple Pay not eligible.'); return; }
+        document.getElementById('applepay-container').innerHTML =
+          '<apple-pay-button id="btn-apple" buttonstyle="black" type="buy" locale="en" style="width:100%;height:44px;"></apple-pay-button>';
+        document.getElementById('btn-apple').addEventListener('click', async () => {
+          if (!getAmount()) return showResult('Please enter an amount first', true);
+          const orderId = await createOrder();
+          const session = new ApplePaySession(4, {
+            countryCode: 'AU', currencyCode: 'AUD',
+            merchantCapabilities: config.merchantCapabilities,
+            supportedNetworks: config.supportedNetworks,
+            requiredBillingContactFields: ['name', 'phone', 'email', 'postalAddress'],
+            requiredShippingContactFields: [],
+            total: { label: 'Connected Path', amount: getAmount(), type: 'final' },
+          });
+          session.onvalidatemerchant = async (e) => {
+            const payload = await applepay.validateMerchant({ validationUrl: e.validationURL });
+            session.completeMerchantValidation(payload.merchantSession);
+          };
+          session.onpaymentauthorized = async (e) => {
+            try {
+              await applepay.confirmOrder({ orderId, token: e.payment.token, billingContact: e.payment.billingContact });
+              session.completePayment(ApplePaySession.STATUS_SUCCESS);
+              await onApprove(orderId);
+            } catch { session.completePayment(ApplePaySession.STATUS_FAILURE); }
+          };
+          session.begin();
+        });
+      } catch (err) { panelMsg('applepay', 'Apple Pay: ' + err.message); }
+    }
+  </script>
+</body>
+</html>

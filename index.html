@@ -117,7 +117,8 @@
               ${d.status === 'active' ? '✓ 已入驻' : '⏳ 待授权'}
             </span>
             ${d.merchantId
-              ? `<a class="btn-sm" href="/checkout.html?id=${d.merchantId}" target="_blank">收款页</a>`
+              ? `<a class="btn-sm" href="/checkout.html?id=${d.merchantId}" target="_blank">收款页</a>
+                 <a class="btn-sm" style="background:#0050c8;" href="/checkout-radio.html?id=${d.merchantId}" target="_blank">Radio版</a>`
               : `<button class="btn-sm" onclick="reauthorize('${d.trackingId}', this)">重新授权</button>`}
           </div>
         </li>

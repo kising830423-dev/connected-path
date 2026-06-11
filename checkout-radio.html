@@ -112,7 +112,7 @@
       <h3>Payment Method</h3>
 
       <div class="pay-methods" id="pay-methods">
-        <!-- radio options 动态生成 -->
+        <!-- radio options + PLM（PLM 紧跟 Pay Later 选项）动态生成 -->
       </div>
 
       <!-- 各方式面板 -->
@@ -319,7 +319,7 @@
         //    enable-funding=paylater + buyer-country=AU：本账号 Pay Later 默认关闭，需显式激活 AU「Pay in 4」
         const ppAttrs = bnCode ? { 'data-partner-attribution-id': bnCode } : {};
         await loadScript(
-          `https://www.paypal.com/sdk/js?client-id=${clientId}&merchant-id=${merchantId}&components=buttons,card-fields&currency=AUD&enable-funding=paylater&buyer-country=AU`,
+          `https://www.paypal.com/sdk/js?client-id=${clientId}&merchant-id=${merchantId}&components=buttons,card-fields,messages&currency=AUD&enable-funding=paylater&buyer-country=AU`,
           ppAttrs
         );
         await loadScript(
@@ -333,6 +333,9 @@
 
         document.getElementById('loading').style.display = 'none';
         document.getElementById('method-card').style.display = 'block';
+
+        // PLM 分期提示（紧跟 radio 列表）
+        initPLM();
 
         // 默认选第一个可用方式
         const firstOk = ['paypal', 'paylater', 'card', 'googlepay', 'applepay'].find(m => status[m].ok);
@@ -417,13 +420,18 @@
         const click = st.ok ? `onclick="selectMethod('${m}')"` : '';
         const reason = st.ok ? '' :
           `<span style="font-size:11px; color:#c0c4cc; margin-right:10px;">${st.reason}</span>`;
-        return `
+        const row = `
           <div class="pay-option ${cls}" data-method="${m}" ${click}>
             <div class="radio-dot"></div>
             <div class="opt-label">${METHODS[m].label}</div>
             ${reason}
             <div class="opt-logo">${METHODS[m].logo}</div>
           </div>`;
+        // PLM 分期提示紧跟在 Pay Later 选项下方（与 label 左对齐）
+        const plm = m === 'paylater'
+          ? `<div id="plm-container" style="margin: -4px 0 -2px; padding-left: 32px;"></div>`
+          : '';
+        return row + plm;
       }).join('');
     }
 
@@ -452,6 +460,20 @@
       } else {
         panelMsg('paylater', 'Pay Later 当前金额/地区不支持');
       }
+    }
+
+    // ── PLM（Pay Later Message，AU = Pay in 4 分期提示）──
+    function initPLM() {
+      const amt = parseFloat(getAmount() || '0');
+      if (!amt || !window.paypal?.Messages) return;
+      document.getElementById('plm-container').innerHTML = '';
+      window.paypal.Messages({
+        amount: amt,
+        currency: 'AUD',
+        buyerCountry: 'AU',
+        pageType: 'checkout',
+        style: { layout: 'text', logo: { type: 'inline' } },
+      }).render('#plm-container');
     }
 
     // ── Card Fields（window.paypal）──

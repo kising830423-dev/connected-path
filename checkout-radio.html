@@ -53,6 +53,7 @@
     .pay-option .opt-label { font-size: 15px; font-weight: 600; color: #1a1a1a; flex: 1; }
     .pay-option .opt-logo { height: 20px; display: flex; align-items: center; gap: 6px; }
     .pay-option.disabled { opacity: .4; cursor: not-allowed; }
+    .pay-option[data-method="paylater"] { flex-wrap: wrap; }
 
     /* ── 各支付方式面板 ── */
     .pay-panel { display: none; margin-top: 4px; }
@@ -420,19 +421,18 @@
         const click = st.ok ? `onclick="selectMethod('${m}')"` : '';
         const reason = st.ok ? '' :
           `<span style="font-size:11px; color:#c0c4cc; margin-right:10px;">${st.reason}</span>`;
-        // Pay Later：label 区内嵌 PLM 分期提示（在 label 文字下方）
-        const labelCell = m === 'paylater'
-          ? `<div class="opt-label" style="display:flex; flex-direction:column; align-items:flex-start; gap:3px;">
-               <span>${METHODS[m].label}</span>
-               <div id="plm-container" style="width:100%;"></div>
-             </div>`
-          : `<div class="opt-label">${METHODS[m].label}</div>`;
+        const labelCell = `<div class="opt-label">${METHODS[m].label}</div>`;
+        // Pay Later：PLM 放在 pay-option 内部，flex-wrap 后独占一行
+        const plmRow = m === 'paylater'
+          ? `<div id="plm-container" style="width:100%; padding-left:32px; margin-top:-4px;"></div>`
+          : '';
         return `
           <div class="pay-option ${cls}" data-method="${m}" ${click}>
             <div class="radio-dot"></div>
             ${labelCell}
             ${reason}
             <div class="opt-logo">${METHODS[m].logo}</div>
+            ${plmRow}
           </div>`;
       }).join('');
     }
